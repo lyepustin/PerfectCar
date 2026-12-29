@@ -117,7 +117,7 @@ test('schema.org y sitemaps', () => {
 
 test('ninguna fuente apunta ya a los modelos retirados', () => {
   for (const source of sources) for (const url of queryUrls(source)) assert.doesNotMatch(url, /xc40|ex40|explorer|id-?\.?4|\{/i, source.id);
-  assert.equal(queryUrls(sources.find((s) => s.id === 'motor-es')!).length, 8);
+  assert.equal(queryUrls(sources.find((s) => s.id === 'motor-es')!).length, 12);
 });
 
 test('si una página falla, se conservan las demás y se dice', async () => {

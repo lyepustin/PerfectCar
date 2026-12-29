@@ -31,6 +31,26 @@ test('solo entran los modelos de vehicles.yaml y sus variantes buenas', () => {
   assert.equal(outcome({ fuel: 'Híbrido enchufable' }), 'no es eléctrico');
 });
 
+test('del Tesla entra el Model Y, y del Grandland solo el eléctrico', () => {
+  assert.equal(outcome({ make: 'Tesla', model: 'Model Y', title: 'TESLA Model Y Tracción Trasera RWD', fuel: null }), 'tesla-model-y');
+  assert.equal(outcome({ make: 'Tesla', model: 'Model Y', title: 'Tesla Model Y', year: 2022 }), 'anterior a 2023');
+  assert.equal(outcome({ make: 'Tesla', model: 'Model 3', title: 'Tesla Model 3' }), 'otro modelo');
+  const grandland = (title: string, fuel: string | null) => outcome({ make: 'Opel', model: 'Grandland', title: `Opel Grandland ${title}`, fuel });
+  assert.equal(grandland('Electric 73kWh GS', 'Eléctrico'), 'opel-grandland');
+  assert.equal(grandland('1.2T GS', 'Gasolina'), 'no es eléctrico');
+  assert.equal(grandland('GS', 'Híbrido Enchufable Gasolina'), 'no es eléctrico');
+  assert.equal(grandland('GS', null), 'no es eléctrico');
+  // Aunque el anuncio diga "eléctrico", el nombre delata al híbrido.
+  assert.equal(grandland('1.6 Turbo Hybrid4', 'Eléctrico'), 'variante excluida');
+});
+
+test('las medidas de ficha de cada modelo cumplen los mínimos', () => {
+  for (const vehicle of vehicles) {
+    const { altura, largo, maletero, cola_alta } = computeFit(input(), vehicle, preferences);
+    assert.deepEqual([altura.state, largo.state, maletero.state, cola_alta.state], ['si', 'si', 'si', 'si'], vehicle.id);
+  }
+});
+
 test('fuera de Alicante y Murcia no entra nada', () => {
   assert.equal(outcome({ city: 'Benidorm', province: 'Alicante' }), 'mercedes-eqb');
   assert.equal(outcome({ city: null, province: null, postalCode: '30110' }), 'mercedes-eqb');

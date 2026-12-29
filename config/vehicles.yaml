@@ -93,3 +93,38 @@ modelos:
       licencia: CC BY 4.0
       fuente: https://commons.wikimedia.org/wiki/File:(SGP-Singapore)_Showcar_MGS6_EV_No-plate_2026-01-09.jpg
       cambios: recortada
+
+  # El techo cae algo por detrás; cola_alta va en true porque se ha aceptado así.
+  # Los 854 l son los de Tesla, hasta el techo y con el hueco bajo el suelo: no se comparan con los demás.
+  - id: tesla-model-y
+    marca: Tesla
+    modelo: Model Y
+    prioritario: false
+    alias: [model y]
+    solo_electrico: true
+    medidas: { altura_cm: 162.4, largo_cm: 475.1, maletero_l: 854 }
+    cola_alta: true
+    variantes_excluidas: []
+    foto:
+      autor: Ethan Llamas
+      licencia: CC BY-SA 4.0
+      fuente: https://commons.wikimedia.org/wiki/File:2024_Tesla_Model_Y_Long_Range,_front_left,_07-28-2024.jpg
+      cambios: recortada
+
+  # Medidas del eléctrico de tracción delantera. El 4x4 tiene 485 l de maletero.
+  - id: opel-grandland
+    marca: Opel
+    modelo: Grandland Electric
+    prioritario: false
+    alias: [grandland]
+    solo_electrico: false
+    medidas: { altura_cm: 166.7, largo_cm: 465, maletero_l: 550 }
+    cola_alta: true
+    variantes_excluidas:
+      - nombre: Grandland híbrido
+        palabras: [hybrid, hybrid4, hibrido, phev, mhev]
+    foto:
+      autor: Matti Blume
+      licencia: CC BY-SA 4.0
+      fuente: https://commons.wikimedia.org/wiki/File:Auto_2026,_Zurich_(20261105-P1110039).jpg
+      cambios: recortada y con la cara de una persona difuminada
