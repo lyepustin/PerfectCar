@@ -110,11 +110,15 @@ export const lastRun = (db: Db): Run | null => {
 };
 
 export interface SourceCheck { name: string; url: string; result: string; message: string; date: string }
-/** Última revisión de cada fuente. */
-export const latestChecks = (db: Db): SourceCheck[] => db.prepare(`
-  SELECT name, url, result, message, local_date FROM source_checks
-  WHERE id IN (SELECT MAX(id) FROM source_checks GROUP BY source_id) ORDER BY id`).all()
-  .map((row) => ({ name: String(row.name), url: String(row.url), result: String(row.result), message: String(row.message), date: String(row.local_date) }));
+/** Última revisión de cada fuente o candidata que sigue en la configuración. */
+export function latestChecks(db: Db, config: Config): SourceCheck[] {
+  const known = new Set([...config.sources, ...config.candidates].map((source) => source.id));
+  return db.prepare(`
+    SELECT source_id, name, url, result, message, local_date FROM source_checks
+    WHERE id IN (SELECT MAX(id) FROM source_checks GROUP BY source_id) ORDER BY id`).all()
+    .filter((row) => known.has(String(row.source_id)))
+    .map((row) => ({ name: String(row.name), url: String(row.url), result: String(row.result), message: String(row.message), date: String(row.local_date) }));
+}
 
 /** Concesionarios de la zona con coches de los modelos buscados: pistas para nuevas fuentes. */
 export function nearbySellers(db: Db, config: Config): string[] {

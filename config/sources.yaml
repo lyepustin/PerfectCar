@@ -107,18 +107,6 @@ fuentes:
       audi-q4: audi-q4-e-tron
       skoda-enyaq: skoda-enyaq
 
-  - id: wallapop
-    nombre: Wallapop
-    adaptador: jsonld
-    url: https://api.wallapop.com/api/v3/search?category_id=100&source=search_box&order_by=newest&keywords={modelo}
-    activa: false
-    alta: 2026-12-29
-    pendiente: bloquea la lectura automática (HTTP 403) y sus condiciones no permiten robots
-    modelos:
-      mercedes-eqb: mercedes+eqb
-      audi-q4: audi+q4
-      skoda-enyaq: skoda+enyaq
-
   - id: ocasionplus
     nombre: OcasionPlus
     adaptador: ocasionplus

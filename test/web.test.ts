@@ -6,6 +6,7 @@ import type { Ad } from '../lib/types.ts';
 import { createPush } from '../worker/push.ts';
 import type { SearchRequest } from '../worker/scheduler.ts';
 import { runSearch } from '../worker/search.ts';
+import { reviewSources } from '../worker/review-sources.ts';
 import { ad, configWith, fakeAdapter, noHttp, tempDir } from './helpers.ts';
 
 const code = 'codigo-de-prueba-000000000';
@@ -227,4 +228,28 @@ test('en favoritos el botón plegado es solo para ordenar', async () => {
   const body = await (await app.request(`/f/${code}/favoritos?orden=precio`)).text();
   assert.match(body, /<summary>[\s\S]*>Ordenar<[\s\S]*>Precio<[\s\S]*<\/summary>/);
   assert.doesNotMatch(body, /class="chips"/);
+});
+
+test('al quitar un portal de la configuración, lo guardado se sigue abriendo y los informes nuevos no lo nombran', async () => {
+  const own = openDb(':memory:');
+  let using = { ...configWith('uno', 'antiguo'), candidates: [] };
+  const app = createWeb({ db: own, code, push: createPush({ db: own, dataDir: tempDir(), fingerprint: 'h' }), loadConfig: () => using, searchNow: () => 'iniciada' });
+  const open = async (path: string) => {
+    const response = await app.request(`/f/${code}/${path}`);
+    assert.equal(response.status, 200, path);
+    return response.text();
+  };
+  const search = () => runSearch(own, using, { http: noHttp, adapters: { uno: fakeAdapter(() => ({ ads: [] })), antiguo: fakeAdapter(() => ({ ads: [ad()] })) } });
+  await search();
+  await reviewSources(own, using, { http: noHttp, dataDir: tempDir() });
+  assert.equal((await open('informe')).match(/antiguo/g)!.length, 3, 'en portales, y con su enlace en la revisión');
+
+  using = { ...using, sources: using.sources.slice(0, 1) };
+  assert.equal((await open('informe')).match(/antiguo/g)!.length, 1, 'el informe de una búsqueda pasada lo conserva');
+  await open('coche/1');
+
+  await search();
+  assert.doesNotMatch(await open('informe'), /antiguo/);
+  assert.match(await open('coche/1'), /antiguo: el anuncio ya no está/);
+  assert.equal(own.prepare("SELECT COUNT(*) AS n FROM source_checks WHERE source_id = 'antiguo'").get()!.n, 1);
 });
