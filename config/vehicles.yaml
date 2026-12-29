@@ -2,6 +2,8 @@
 #
 # medidas: ficha del modelo. Se usan cuando el anuncio no trae las suyas y la web
 #          las marca como "dato de ficha".
+# manda_ficha: opcional. Medidas (altura_cm, maletero_l) en las que vale siempre la ficha, aunque el
+#          anuncio traiga otra. Solo para modelos en los que un portal da una cifra que no es la buena.
 # alias:   cómo aparece el modelo en los anuncios (sin importar mayúsculas, acentos ni guiones).
 # solo_electrico: true  -> el modelo solo existe en eléctrico; si el anuncio no dice el combustible, vale.
 #                 false -> hay versiones de gasolina o híbridas; el anuncio debe decir que es eléctrico.
@@ -103,6 +105,7 @@ modelos:
     alias: [model y]
     solo_electrico: true
     medidas: { altura_cm: 162.4, largo_cm: 475.1, maletero_l: 854 }
+    manda_ficha: [altura_cm] # Coches.com da 160,0 cm
     cola_alta: true
     variantes_excluidas: []
     foto:
@@ -138,6 +141,7 @@ modelos:
     alias: [c10]
     solo_electrico: false
     medidas: { altura_cm: 168, largo_cm: 473.9, maletero_l: 485 }
+    manda_ficha: [maletero_l] # Coches.com da los 435 l hasta la bandeja
     cola_alta: true
     variantes_excluidas:
       - nombre: C10 REEV

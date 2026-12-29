@@ -94,6 +94,18 @@ test('las medidas del anuncio mandan salvo que sean absurdas', () => {
   assert.deepEqual(computeFit(input(), unknown, preferences).maletero, { state: 'por_confirmar', value: 'por confirmar' });
 });
 
+test('la altura del Model Y y el maletero del C10 salen siempre de la ficha, y nada más', () => {
+  assert.deepEqual(vehicles.filter((v) => v.manda_ficha).map((v) => [v.id, v.manda_ficha]), [['tesla-model-y', ['altura_cm']], ['leapmotor-c10', ['maletero_l']]]);
+  const wrong = { heightCm: 160, lengthCm: 450, trunkL: 435 };
+  const measures = (id: string, over: Partial<FitInput>) => {
+    const { altura, largo, maletero } = computeFit(input(over), vehicles.find((v) => v.id === id)!, preferences);
+    return [altura, largo, maletero].map((item) => `${item.value} ${item.origin} ${item.state}`);
+  };
+  assert.deepEqual(measures('tesla-model-y', { ...wrong, trunkL: 800 }), ['162,4 cm ficha si', '450,0 cm anuncio no', '800 l anuncio si']);
+  assert.deepEqual(measures('leapmotor-c10', wrong), ['160,0 cm anuncio no', '450,0 cm anuncio no', '485 l ficha si']);
+  assert.deepEqual(measures('nissan-ariya', wrong), ['160,0 cm anuncio no', '450,0 cm anuncio no', '435 l anuncio no']);
+});
+
 test('un precio que no se sabe si es al contado no enciende el icono', () => {
   assert.equal(fit().precio.state, 'si');
   assert.equal(fit({ priceCashConfirmed: false }).precio.state, 'por_confirmar');
