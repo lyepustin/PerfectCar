@@ -121,7 +121,7 @@ export function createWeb({ db, code, push, loadConfig, searchNow, basePath = ''
   family.on(['PUT', 'DELETE'], '/api/favoritos/:id{[0-9]+}', (c) =>
     (setFavorite(db, Number(c.req.param('id')), c.req.method === 'PUT') ? c.body(null, 204) : c.notFound()));
 
-  // Abrir la ficha con un GET no la marca: lo pide la propia página cuando se ve. Así no cuentan las vistas previas de un enlace.
+  // Un GET no marca nada: lo pide la propia página cuando se ve la ficha o se toca el nombre. Así no cuentan las vistas previas de un enlace.
   family.get('/api/nuevos', (c) => c.json(newIds(db)));
   family.put('/api/abiertos/:id{[0-9]+}', (c) => (markOpened(db, Number(c.req.param('id'))) ? c.body(null, 204) : c.notFound()));
 

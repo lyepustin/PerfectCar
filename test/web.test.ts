@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { setImmediate } from 'node:timers/promises';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { createWeb, publicPath } from '../app/web.ts';
 import { openDb } from '../lib/db.ts';
 import type { Ad } from '../lib/types.ts';
@@ -140,7 +143,7 @@ test('las páginas y los filtros conservan el orden, con y sin prefijo', async (
 test('el título abre el primer anuncio en otra pestaña y la ficha enseña todos', async () => {
   const open = await webWith({ uno: [ad()], dos: [ad({ externalId: 'z', url: 'https://dos.example/z', km: 30_050 })] });
   const list = await open('');
-  assert.match(list, /<h2>.*<a href="https:\/\/portal\.example\/a1" target="_blank" rel="noopener noreferrer">/);
+  assert.match(list, /<h2>.*<a href="https:\/\/portal\.example\/a1" target="_blank" rel="noopener noreferrer" data-opens="1">/);
   assert.equal(linkTo(list, 'Ver ficha'), `/perfectcar/f/${code}/coche/1`);
   assert.match(list, new RegExp(`class="photo" href="/perfectcar/f/${code}/coche/1"`));
   const car = await open('coche/1');
@@ -202,6 +205,48 @@ test('abrir la ficha quita la marca y baja el número; pedir páginas con GET, n
   await search('2026-12-29T07:00:00Z');
   await check();
   assert.match(await open('?ver=nuevos'), /No queda ningún coche nuevo sin abrir/);
+});
+
+/** Ejecuta app.js con una página de mentira y apunta qué pide que se guarde. */
+function browserWith({ car, visibilityState = 'visible' }: { car?: string; visibilityState?: string }) {
+  const saved: string[] = [];
+  const storage = new Map<string, string>();
+  const listeners: [string, (event: unknown) => void][] = [];
+  const document = {
+    visibilityState, body: { dataset: { base: '/' } }, getElementById: () => null, querySelectorAll: () => [],
+    querySelector: (selector: string) => (car && selector === '[data-car]' ? { dataset: { car } } : null),
+    addEventListener: (type: string, listener: (event: unknown) => void) => { listeners.push([type, listener]); },
+    removeEventListener: () => {},
+  };
+  runInNewContext(readFileSync(new URL('../app/public/app.js', import.meta.url), 'utf8'), {
+    document, navigator: {}, window: { addEventListener: () => {} }, sessionStorage: { getItem: () => null, setItem: () => {} },
+    localStorage: { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => { storage.set(key, value); } },
+    fetch: async (url: string, { method }: { method: string }) => { if (method !== 'GET') saved.push(`${method} ${url}`); return { ok: true, json: async () => [] }; },
+  });
+  const tap = (selector: string, dataset: Record<string, string>) => {
+    const target = { closest: (asked: string) => (asked === selector ? { dataset } : null) };
+    for (const [type, listener] of listeners) if (type === 'click') listener({ target });
+  };
+  return { saved, tap };
+}
+
+test('solo se marca al ver la ficha o al tocar el nombre, no al cargar la lista ni con la página oculta', async () => {
+  const list = browserWith({});
+  await setImmediate();
+  assert.deepEqual(list.saved, []);
+  list.tap('.photo', {});
+  await setImmediate();
+  assert.deepEqual(list.saved, []);
+  list.tap('[data-opens]', { opens: '2' });
+  await setImmediate();
+  assert.deepEqual(list.saved, ['PUT /api/abiertos/2']);
+
+  const page = browserWith({ car: '3' });
+  await setImmediate();
+  assert.deepEqual(page.saved, ['PUT /api/abiertos/3']);
+  const hidden = browserWith({ car: '3', visibilityState: 'hidden' });
+  await setImmediate();
+  assert.deepEqual(hidden.saved, []);
 });
 
 test('un enlace raro en un anuncio no llega al título', async () => {
