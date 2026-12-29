@@ -38,10 +38,11 @@ async function refreshStars() {
   } catch { /* sin conexión se queda lo que había */ }
 }
 
-// Fichas abiertas que el servidor aún no ha confirmado. Si falla la conexión o se vuelve atrás muy deprisa, la lista las manda otra vez.
+// Coches abiertos (su ficha o su anuncio) que el servidor aún no ha confirmado. Si falla la conexión o se vuelve atrás muy deprisa, la lista los manda otra vez.
 const OPENED = 'perfectcar-abiertos';
 const unsent = () => JSON.parse(localStorage.getItem(OPENED) ?? '[]');
 const setUnsent = (ids) => localStorage.setItem(OPENED, JSON.stringify(ids));
+const addUnsent = (id) => setUnsent([...new Set([...unsent(), id])]);
 
 async function sendOpened() {
   for (const id of unsent()) {
@@ -58,7 +59,7 @@ if (car) {
   const open = () => {
     if (document.visibilityState !== 'visible') return;
     document.removeEventListener('visibilitychange', open);
-    setUnsent([...new Set([...unsent(), car])]);
+    addUnsent(car);
     sendOpened();
   };
   document.addEventListener('visibilitychange', open);
@@ -85,6 +86,14 @@ async function refreshNew() {
   } catch { /* sin conexión se queda lo que había */ }
 }
 if (unsent().length) refreshNew();
+
+// El nombre abre el anuncio en otra pestaña, así que la lista sigue aquí y se pone al día al momento.
+document.addEventListener('click', (event) => {
+  const link = event.target.closest('[data-opens]');
+  if (!link) return;
+  addUnsent(link.dataset.opens);
+  sendOpened().then(refreshNew);
+});
 
 const refresh = () => { refreshStars(); refreshNew(); };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });

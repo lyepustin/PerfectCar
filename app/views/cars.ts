@@ -34,7 +34,7 @@ const measures = (car: Listing) => html`
 function titleLink(base: string, car: Listing) {
   const original = car.active ? safeUrl(car.url) : null;
   return original
-    ? html`<a href="${original}" target="_blank" rel="noopener noreferrer">${car.title}<span class="hidden-text"> (abre el anuncio original en otra pestaña)</span></a>${icon('fuera')}`
+    ? html`<a href="${original}" target="_blank" rel="noopener noreferrer" data-opens="${car.id}">${car.title}<span class="hidden-text"> (abre el anuncio original en otra pestaña)</span></a>${icon('fuera')}`
     : html`<a href="${base}coche/${car.id}">${car.title}</a>`;
 }
 

@@ -25,7 +25,7 @@ const number = (value: unknown) => (value === null || value === undefined ? null
 
 /**
  * Nuevo: apareció por primera vez en la última búsqueda terminada, sea la diaria o "Buscar ahora",
- * y su ficha no se ha abierto. Una búsqueda que falló entera no cuenta, y no borra las marcas.
+ * y no se ha abierto ni su ficha ni su anuncio. Una búsqueda que falló entera no cuenta, y no borra las marcas.
  */
 const IS_NEW = `(status = 'activo' AND first_seen_at >= COALESCE((
   SELECT CASE WHEN json_extract(summary, '$.allNew') THEN '' ELSE started_at END
