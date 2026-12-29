@@ -175,3 +175,24 @@ test('buscar ahora: solo con el código, y dice si ya hay una en marcha', async 
   db.prepare('DELETE FROM runs WHERE id = ?').run(id);
   assert.match((await inside('')).body, /data-running="false"/);
 });
+
+test('el aviso de lista incompleta va antes del título, y el botón de buscar dentro de la cabecera', async () => {
+  for (const basePath of ['/perfectcar', '']) {
+    const own = openDb(':memory:');
+    const using = configWith('uno', 'dos');
+    const open = async (path: string) => (await createWeb({ db: own, code, push: createPush({ db: own, dataDir: tempDir(), fingerprint: 'h' }), loadConfig: () => using, searchNow: () => 'iniciada', basePath }).request(`/f/${code}/${path}`)).text();
+    const search = (failing: boolean) => runSearch(own, using, { http: noHttp, adapters: {
+      uno: fakeAdapter(() => ({ ads: [ad()] })),
+      dos: fakeAdapter(() => { if (failing) throw new Error('HTTP 500'); return { ads: [] }; }),
+    } });
+
+    await search(true);
+    const body = await open('');
+    assert.match(body, new RegExp(`<main>\\s*<a class="banner" href="${basePath}/f/${code}/informe">[\\s\\S]*Lista incompleta[\\s\\S]*1 portal no se pudo leer entero[\\s\\S]*<h1>`));
+    assert.match(body.match(/<header[\s\S]*?<\/header>/)![0], /<h1>Coches<\/h1>[\s\S]*id="search-start"/);
+    assert.doesNotMatch(await open('favoritos'), /class="banner"|id="search-start"/);
+
+    await search(false);
+    assert.doesNotMatch(await open(''), /class="banner"/);
+  }
+});
