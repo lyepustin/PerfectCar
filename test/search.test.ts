@@ -4,6 +4,7 @@ import { countListings, getListing, isRunning, lastRun, listListings, setFavorit
 import type { Config } from '../lib/config.ts';
 import { openDb, type Db } from '../lib/db.ts';
 import type { Ad } from '../lib/types.ts';
+import type { Adapter } from '../worker/adapters/types.ts';
 import { runSearch } from '../worker/search.ts';
 import { refreshAll } from '../worker/store.ts';
 import { ad, configWith, fakeAdapter, noHttp } from './helpers.ts';
@@ -119,4 +120,27 @@ test('cambiar los criterios se nota en lo que ya estaba guardado', async () => {
   assert.deepEqual(titles(db), [30_000]);
   refreshAll(db, { ...config, preferences: { ...config.preferences, encaje: { ...config.preferences.encaje, precio_contado_hasta_eur: 30_000 } } }, now);
   assert.equal(countListings(db).cumplen, 0);
+});
+
+test('sin búsqueda en paralelo, los portales se leen de uno en uno', async () => {
+  let reading = 0;
+  let most = 0;
+  const slow: Adapter = {
+    search: async () => {
+      most = Math.max(most, ++reading);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      reading--;
+      return [{ key: 'q', pages: 1, complete: true, ads: [] }];
+    },
+  };
+  const adapters = { uno: slow, dos: slow, tres: slow };
+  const run = (parallel: boolean) => runSearch(openDb(':memory:'), configWith('uno', 'dos', 'tres'), { http: noHttp, adapters, parallel });
+
+  const { sources } = await run(false);
+  assert.equal(most, 1);
+  assert.deepEqual(sources.map((s) => s.id), ['uno', 'dos', 'tres']);
+
+  most = 0;
+  await run(true);
+  assert.equal(most, 3);
 });

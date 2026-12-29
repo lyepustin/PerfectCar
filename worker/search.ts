@@ -20,6 +20,8 @@ interface SearchOptions {
   now?: () => Date;
   log?: (message: string) => void;
   adapters?: Record<string, Adapter>;
+  /** false: un portal detrás de otro. Tarda más, pero gasta menos memoria. */
+  parallel?: boolean;
 }
 
 const emptyReport = (source: Source): SourceReport => ({
@@ -166,19 +168,23 @@ export function runSearch(db: Db, config: Config, options: SearchOptions = {}): 
   return running;
 }
 
-async function search(db: Db, config: Config, { http = createHttp(), now = () => new Date(), log = () => {}, adapters: available = adapters }: SearchOptions) {
+async function search(db: Db, config: Config, { http = createHttp(), now = () => new Date(), log = () => {}, adapters: available = adapters, parallel = process.env.SEARCH_PARALLEL !== 'off' }: SearchOptions) {
   const started = now();
   const date = localTime(started, config.notifications.zona_horaria).date;
   // Lo que entra en la primera búsqueda ya estaba publicado: no son novedades.
   const baseline = db.prepare("SELECT 1 FROM runs WHERE status IN ('ok', 'incompleta') LIMIT 1").get() === undefined;
   const runId = db.prepare('INSERT INTO runs (local_date, started_at) VALUES (?, ?)').run(date, started.toISOString()).lastInsertRowid;
   try {
-    const outcomes = await Promise.all(config.sources.filter((s) => s.activa).map(async (source) => {
+    const readOne = async (source: Source) => {
       const outcome = await readSource(db, source, config, http, available);
       const { status, read, admitted, message } = outcome.report;
       log(`${source.nombre}: ${status}, ${read} leídos, ${admitted} admitidos${message ? ` (${message})` : ''}`);
       return outcome;
-    }));
+    };
+    const active = config.sources.filter((s) => s.activa);
+    const outcomes: SourceOutcome[] = [];
+    if (parallel) outcomes.push(...await Promise.all(active.map(readOne)));
+    else for (const source of active) outcomes.push(await readOne(source));
     const summary = transaction(db, () => {
       refreshAll(db, config, now().toISOString());
       return applyOutcomes(db, outcomes, config, now().toISOString(), baseline);

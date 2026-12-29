@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createWeb } from '../app/web.ts';
+import { createWeb, publicPath } from '../app/web.ts';
 import { openDb } from '../lib/db.ts';
 import { createPush } from '../worker/push.ts';
 import { runSearch } from '../worker/search.ts';
@@ -45,6 +45,28 @@ test('con el código se abren todas las páginas', async () => {
   assert.equal((await inside('coche/99')).status, 404);
   assert.equal((await inside('coche/abc')).status, 404);
   assert.equal(JSON.parse((await inside('manifest.webmanifest')).body).start_url, `/f/${code}/`);
+});
+
+test('la ruta sale de PUBLIC_URL', () => {
+  for (const url of [undefined, '', 'https://perfectcar.onrender.com', 'https://perfectcar.onrender.com/']) assert.equal(publicPath(url), '', url);
+  for (const url of ['https://web.example/perfectcar', 'https://web.example/perfectcar/']) assert.equal(publicPath(url), '/perfectcar', url);
+  for (const url of ['web.example/perfectcar', 'web.example:443/perfectcar', 'https://']) assert.throws(() => publicPath(url), /PUBLIC_URL/, url);
+});
+
+test('detrás de un prefijo, todos los enlaces lo llevan', async () => {
+  const prefixed = createWeb({ db, code, push: createPush({ db, dataDir: tempDir(), fingerprint: 'h' }), loadConfig: () => config, basePath: '/perfectcar' });
+  const base = `/perfectcar/f/${code}/`;
+  assert.equal((await prefixed.request(`/f/${code}`)).headers.get('location'), base);
+  const manifest = JSON.parse(await (await prefixed.request(`/f/${code}/manifest.webmanifest`)).text());
+  assert.deepEqual([manifest.start_url, manifest.scope], [base, base]);
+  for (const path of ['', 'favoritos', 'coche/1', 'avisos', 'informe']) {
+    const body = await (await prefixed.request(`/f/${code}/${path}`)).text();
+    assert.match(body, new RegExp(`data-base="${base}"`));
+    assert.doesNotMatch(body, /(href|src)="\/f\//, path);
+  }
+  // HSTS afectaría a las demás webs del mismo dominio.
+  assert.equal((await prefixed.request('/')).headers.get('strict-transport-security'), null);
+  assert.ok((await get('/')).headers.get('strict-transport-security'));
 });
 
 test('el texto de los anuncios no se ejecuta', async () => {

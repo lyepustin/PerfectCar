@@ -1,10 +1,12 @@
-const CACHE = 'perfectcar-1';
+const PREFIX = 'perfectcar-';
+const CACHE = `${PREFIX}1`;
 const scope = self.registration.scope;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    for (const name of await caches.keys()) if (name !== CACHE) await caches.delete(name);
+    // Las copias son de todo el dominio: las de otras webs no se tocan.
+    for (const name of await caches.keys()) if (name.startsWith(PREFIX) && name !== CACHE) await caches.delete(name);
     await self.clients.claim();
   })());
 });

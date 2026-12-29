@@ -27,11 +27,22 @@ const CSP = [
   "manifest-src 'self'", "worker-src 'self'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
 ].join('; ');
 
-export interface WebOptions { db: Db; code: string; push: Push; loadConfig: () => Config }
+export interface WebOptions {
+  db: Db; code: string; push: Push; loadConfig: () => Config;
+  /** "/perfectcar" si la app se publica dentro de otra web. El proxy quita ese prefijo; aquí solo se pone en los enlaces. */
+  basePath?: string;
+}
 
-export function createWeb({ db, code, push, loadConfig }: WebOptions) {
+/** Ruta en la que se publica la app, sin barra final: "" si está en la raíz del dominio. */
+export function publicPath(publicUrl: string | undefined): string {
+  if (!publicUrl) return '';
+  if (!/^https?:\/\//.test(publicUrl) || !URL.canParse(publicUrl)) throw new Error('PUBLIC_URL no vale: tiene que ser la dirección completa, como https://tu-web.es/perfectcar');
+  return new URL(publicUrl).pathname.replace(/\/+$/, '');
+}
+
+export function createWeb({ db, code, push, loadConfig, basePath = '' }: WebOptions) {
   const app = new Hono();
-  const base = `/f/${code}/`;
+  const base = `${basePath}/f/${code}/`;
   const generic = (c: Context, status: 200 | 404 | 500) => c.html(genericPage, status);
   const page = (c: Context, title: string, tab: Tab | null, body: Html) => c.html(layout({ base, title, tab, body }));
 
@@ -41,7 +52,8 @@ export function createWeb({ db, code, push, loadConfig }: WebOptions) {
     c.header('Referrer-Policy', 'no-referrer');
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Content-Security-Policy', CSP);
-    c.header('Strict-Transport-Security', 'max-age=31536000');
+    // Vale para todo el dominio: si se comparte con otras webs, le toca decidirlo al proxy.
+    if (!basePath) c.header('Strict-Transport-Security', 'max-age=31536000');
     if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store');
   });
 
