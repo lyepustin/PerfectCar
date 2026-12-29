@@ -91,9 +91,12 @@ export function createWeb({ db, code, push, loadConfig, searchNow, basePath = ''
   family.get('/modelos', (c) => page(c, 'Modelos', 'modelos', vehiclesPage(loadConfig())));
   family.get('/preferencias', (c) => page(c, 'Preferencias', 'preferencias', preferencesPage(loadConfig())));
   family.get('/avisos', (c) => page(c, 'Avisos', 'avisos', alarmsPage(loadConfig(), push.publicKey, base)));
-  family.get('/informe', (c) => page(c, 'Informe', null, reportPage({
-    base, run: lastRun(db), running: isRunning(db), checks: latestChecks(db), sellers: nearbySellers(db, loadConfig()), gone: countListings(db).retirados,
-  })));
+  family.get('/informe', (c) => {
+    const config = loadConfig();
+    return page(c, 'Informe', null, reportPage({
+      base, run: lastRun(db), running: isRunning(db), checks: latestChecks(db, config), sellers: nearbySellers(db, config), gone: countListings(db).retirados,
+    }));
+  });
 
   family.get('/manifest.webmanifest', (c) => c.body(JSON.stringify({
     name: 'PerfectCar', short_name: 'PerfectCar', lang: 'es', id: base, start_url: base, scope: base, display: 'standalone',

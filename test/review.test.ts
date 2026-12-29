@@ -31,6 +31,19 @@ test('añade la web que se lee, deja pendiente la que no y apunta la que bloquea
   assert.deepEqual(await reviewSources(db, config, { http, dataDir }), [], 'no insiste hasta pasados unos días');
 });
 
+test('un portal inactivo con adaptador se prueba en cada revisión y avisa si vuelve a leerse', async () => {
+  const configDir = tempDir();
+  const db = openDb(':memory:');
+  const source = { id: 'cerrado', nombre: 'Cerrado', adaptador: 'jsonld', url: 'https://cerrado.example/', activa: false, alta: '2026-12-29', pendiente: 'bloquea' };
+  saveSource(join(configDir, 'sources.yaml'), source);
+  const review = (byUrl: Record<string, string>) => reviewSources(db, { ...configWith(), sources: [source], candidates: [] }, { http: pages(byUrl), configDir, dataDir: tempDir() });
+  const results = [...await review({}), ...await review({ [source.url]: jsonLdPage(car()) })];
+  assert.deepEqual(results.map((check) => [check.result, check.message]), [
+    ['pendiente', 'bloquea la lectura automática (HTTP 403)'],
+    ['pendiente', 'ya se puede leer: ponla activa en config/sources.yaml'],
+  ]);
+});
+
 test('añadir una fuente conserva los comentarios del fichero', () => {
   const path = join(tempDir(), 'sources.yaml');
   writeFileSync(path, '# Nota de la familia\nfuentes:\n  - id: a # la buena\n    nombre: A\n    adaptador: jsonld\n    url: https://a.example/\n    activa: true\n    alta: 2026-12-29\n');

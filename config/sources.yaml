@@ -1,7 +1,8 @@
 # URLs que recorre la búsqueda diaria. Una entrada por portal o concesionario.
 #
 # activa:    true  -> se busca cada día
-#            false -> no se busca. Con "pendiente", dice qué le falta.
+#            false -> no se busca ni cuenta para el aviso de lista incompleta. "pendiente" dice
+#                     por qué. Si tiene adaptador, el revisor la prueba cada día.
 # alta:      fecha en que se añadió
 # adaptador: qué lector entiende esa página (carpeta worker/adapters)
 # url:       si lleva {modelo}, se repite para cada entrada de "modelos";
@@ -32,7 +33,7 @@ fuentes:
     url: https://www.coches.net/{modelo}/segunda-mano/{provincia}/
     provincias: [alicante, murcia]
     # Si se le piden páginas seguidas, toma al buscador por un robot y corta.
-    pausa_segundos: 8
+    pausa_segundos: 25
     activa: true
     alta: 2026-12-29
     modelos:
@@ -60,8 +61,9 @@ fuentes:
     nombre: Autocasion
     adaptador: jsonld
     url: https://www.autocasion.com/coches-segunda-mano/{modelo}-ocasion
-    activa: true
+    activa: false
     alta: 2026-12-29
+    pendiente: bloquea la lectura automática (HTTP 403, comprobación de Cloudflare)
     modelos:
       mercedes-eqb: mercedes-benz-eqb
       audi-q4: audi-q4-e-tron
@@ -85,8 +87,9 @@ fuentes:
     nombre: AutoUncle
     adaptador: jsonld
     url: https://www.autouncle.es/es/coches-segunda-mano/{modelo}
-    activa: true
+    activa: false
     alta: 2026-12-29
+    pendiente: bloquea la lectura automática (HTTP 403, comprobación de Cloudflare)
     modelos:
       mercedes-eqb: Mercedes-Benz/EQB
       audi-q4: Audi/Q4-e-tron
@@ -96,23 +99,13 @@ fuentes:
     nombre: Milanuncios
     adaptador: jsonld
     url: https://www.milanuncios.com/{modelo}-de-segunda-mano/
-    activa: true
+    activa: false
     alta: 2026-12-29
+    pendiente: bloquea la lectura automática (HTTP 403, pide un captcha)
     modelos:
       mercedes-eqb: mercedes-benz-eqb
       audi-q4: audi-q4-e-tron
       skoda-enyaq: skoda-enyaq
-
-  - id: wallapop
-    nombre: Wallapop
-    adaptador: jsonld
-    url: https://api.wallapop.com/api/v3/search?category_id=100&source=search_box&order_by=newest&keywords={modelo}
-    activa: true
-    alta: 2026-12-29
-    modelos:
-      mercedes-eqb: mercedes+eqb
-      audi-q4: audi+q4
-      skoda-enyaq: skoda+enyaq
 
   - id: ocasionplus
     nombre: OcasionPlus
