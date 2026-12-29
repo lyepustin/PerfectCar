@@ -3,7 +3,7 @@ import type { Criterion } from '../../lib/config.ts';
 import type { Fit } from '../../lib/types.ts';
 
 export const LABELS: Record<Criterion, string> = {
-  altura: 'Altura', largo: 'Largo', maletero: 'Maletero', cola_alta: 'Cola alta', color: 'Color claro', precio: 'Precio al contado',
+  altura: 'Altura', largo: 'Largo', maletero: 'Maletero', cola_alta: 'Cola alta', color: 'Color', precio: 'Precio al contado',
   zona: 'Alicante o Murcia', distancia: 'Cerca de casa', acc: 'ACC', bomba_calor: 'Bomba de calor', camara_sensores: 'Cámara y sensores', ano: 'Año',
 };
 

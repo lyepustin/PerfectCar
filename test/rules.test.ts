@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { Ad } from '../lib/types.ts';
+import { computeFit, distanceFromHome, meetsConditions, type FitInput } from '../worker/fit.ts';
+import { matchAd } from '../worker/match.ts';
+import { carTitle, placeName, tidyAd } from '../worker/tidy.ts';
+import { ad, testConfig } from './helpers.ts';
+
+const { vehicles, preferences } = testConfig();
+const outcome = (over: Partial<Ad>) => {
+  const result = matchAd(ad(over), vehicles, preferences);
+  return 'vehicle' in result ? (result.unplaced ? 'sin sitio' : result.vehicle.id) : result.rejected;
+};
+const eqb = vehicles.find((v) => v.id === 'mercedes-eqb')!;
+const input = (over: Partial<FitInput> = {}): FitInput => ({
+  year: 2024, unregistered: false, priceCash: 33_000, priceCashConfirmed: true, city: 'Murcia', province: 'Murcia', postalCode: null, position: null,
+  color: 'Blanco polar', heightCm: null, lengthCm: null, trunkL: null, equipment: {}, ...over,
+});
+const fit = (over: Partial<FitInput> = {}) => computeFit(input(over), eqb, preferences);
+
+test('solo entran los modelos de vehicles.yaml y sus variantes buenas', () => {
+  assert.equal(outcome({}), 'mercedes-eqb');
+  assert.equal(outcome({ make: 'Audi', model: 'Q4 e-tron', title: 'Audi Q4 40 e-tron' }), 'audi-q4');
+  assert.equal(outcome({ make: 'Audi', model: 'Q4 e-tron', title: 'Audi Q4 Sportback e-tron' }), 'variante excluida');
+  assert.equal(outcome({ make: 'Skoda', model: 'Enyaq', title: 'Skoda Enyaq Coupé RS' }), 'variante excluida');
+  assert.equal(outcome({ make: 'Audi', model: 'S6', title: 'Audi S6' }), 'otro modelo');
+  for (const [make, model] of [['Volvo', 'XC40'], ['Volvo', 'EX40'], ['Ford', 'Explorer'], ['Volkswagen', 'ID.4']] as const) {
+    assert.equal(outcome({ make, model, title: `${make} ${model}` }), 'otro modelo');
+  }
+  assert.equal(outcome({ year: 2022 }), 'anterior a 2023');
+  assert.equal(outcome({ fuel: 'Híbrido enchufable' }), 'no es eléctrico');
+});
+
+test('fuera de Alicante y Murcia no entra nada', () => {
+  assert.equal(outcome({ city: 'Benidorm', province: 'Alicante' }), 'mercedes-eqb');
+  assert.equal(outcome({ city: null, province: null, postalCode: '30110' }), 'mercedes-eqb');
+  assert.equal(outcome({ city: 'Madrid', province: 'Madrid' }), 'fuera de la zona');
+  assert.equal(outcome({ city: null, province: null, postalCode: '46980' }), 'fuera de la zona');
+  assert.equal(outcome({ city: 'Elche de la Sierra', province: 'Albacete' }), 'fuera de la zona');
+  assert.equal(outcome({ city: 'Granollers', province: null }), 'sin sitio');
+});
+
+test('la distancia a casa llega hasta 60 km', () => {
+  const at = (city: string, province: string) => fit({ city, province }).distancia;
+  assert.deepEqual(at('Murcia', 'Murcia'), { state: 'si', value: '35 km' });
+  assert.equal(at('Benidorm', 'Alicante').state, 'no');
+  assert.equal(at('Pueblo Inventado', 'Alicante').state, 'por_confirmar');
+  assert.equal(distanceFromHome(input({ city: 'San Isidro', province: 'Santa Cruz de Tenerife' }), preferences), null);
+});
+
+test('las medidas del anuncio mandan salvo que sean absurdas', () => {
+  assert.deepEqual(fit().largo, { state: 'si', value: '468,4 cm', origin: 'ficha' });
+  assert.deepEqual(fit({ heightCm: 165.4 }).altura, { state: 'si', value: '165,4 cm', origin: 'anuncio' });
+  assert.equal(fit({ lengthCm: 46.8 }).largo.origin, 'ficha');
+  const unknown = { ...eqb, medidas: { ...eqb.medidas, maletero_l: null } };
+  assert.deepEqual(computeFit(input(), unknown, preferences).maletero, { state: 'por_confirmar', value: 'por confirmar' });
+});
+
+test('un precio que no se sabe si es al contado no enciende el icono', () => {
+  assert.equal(fit().precio.state, 'si');
+  assert.equal(fit({ priceCashConfirmed: false }).precio.state, 'por_confirmar');
+  assert.equal(fit({ priceCashConfirmed: false, priceCash: 40_000 }).precio.state, 'no');
+});
+
+test('color, equipamiento y año', () => {
+  for (const color of ['Blanco polar', 'blanca', 'Negro', 'negro · Negro cosmos', 'Blanco, techo negro']) assert.equal(fit({ color }).color.state, 'si', color);
+  for (const color of ['plata · Plata High-Tech', 'Plateado', 'Beige', 'Gris', 'Rojo, techo negro']) assert.equal(fit({ color }).color.state, 'no', color);
+  assert.equal(fit({ color: null }).color.state, 'por_confirmar');
+  assert.equal(fit({ equipment: { camera: true } }).camara_sensores.state, 'por_confirmar');
+  assert.equal(fit({ equipment: { camera: true, sensors: true } }).camara_sensores.state, 'si');
+  assert.deepEqual(fit({ year: null, unregistered: true }).ano, { state: 'si', value: 'sin matricular' });
+});
+
+test('cumple las condiciones solo si están todas', () => {
+  assert.ok(meetsConditions(fit({ color: 'Rojo' }), preferences));
+  assert.ok(!meetsConditions(fit({ city: 'Benidorm', province: 'Alicante' }), preferences));
+  assert.ok(!meetsConditions(fit({ priceCash: 36_000 }), preferences));
+});
+
+test('corrige precios de reclamo, mayúsculas y códigos postales imposibles', () => {
+  const tidy = tidyAd(ad({ priceCash: 1, city: 'SAN MIGUEL DE ABONA', province: null, postalCode: '38639' }));
+  assert.deepEqual([tidy.priceCash, tidy.city, tidy.province], [null, 'San Miguel de Abona', 'Santa Cruz de Tenerife']);
+  // AutoScout24 escribe "3007" para un coche de Murcia (30007), que parece Alicante.
+  assert.equal(tidyAd(ad({ city: 'MURCIA', province: null, postalCode: '03007' })).postalCode, null);
+  assert.equal(tidyAd(ad({ city: 'CONCENTAINA', province: null, postalCode: '03820', position: [38.72, -0.45] })).province, 'Alicante');
+  assert.equal(placeName("L'HOSPITALET DE LLOBREGAT"), "L'Hospitalet de Llobregat");
+});
+
+test('limpia títulos repetidos', () => {
+  assert.equal(carTitle('MERCEDES-BENZ EQB EQB 250', eqb), 'Mercedes-Benz EQB 250');
+  assert.equal(carTitle('Mercedes-Benz EQB 250 250+', eqb), 'Mercedes-Benz EQB 250+');
+  assert.equal(carTitle('Mercedes 250+ AMG', eqb), 'Mercedes-Benz EQB 250+ AMG');
+});

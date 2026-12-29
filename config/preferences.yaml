@@ -15,8 +15,8 @@ encaje:
   maletero_desde_l: 450
   precio_contado_hasta_eur: 35000
 
-# No es obligatorio: solo enciende el icono.
-color_claro: [blanco, plata, beige]
+# El icono de color solo se enciende con estos. No es obligatorio.
+color_claro: [blanco, negro]
 
 # "Cercana" es que el anuncio esté en una de estas provincias. Se mira el código postal
 # y, si no lo trae, la provincia. Si solo da la localidad, tiene que ser una de la lista.

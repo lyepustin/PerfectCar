@@ -30,7 +30,7 @@ export function preferencesPage({ preferences: p }: Config) {
     ['largo', 'Largo', `${fit.largo_desde_cm} cm o más`],
     ['maletero', 'Maletero', `${fit.maletero_desde_l} litros o más`],
     ['cola_alta', 'Cola alta', 'Trasera alta, no caída como un coupé'],
-    ['color', 'Color claro', `${joined(p.color_claro)}. No es obligatorio`],
+    ['color', 'Color', `${new Intl.ListFormat('es', { type: 'disjunction' }).format(p.color_claro)}. No es obligatorio`],
     ['precio', 'Precio al contado', `Hasta ${euros(fit.precio_contado_hasta_eur)}. El precio financiado no cuenta`],
     ['zona', LABELS.zona, `Provincias de ${joined(p.zona.provincias)}: ${joined(p.zona.localidades)} y alrededores`],
     ['distancia', LABELS.distancia, `Hasta ${p.casa.radio_km} km en línea recta desde ${p.casa.nombre}`],

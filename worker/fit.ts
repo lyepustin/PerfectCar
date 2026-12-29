@@ -38,9 +38,9 @@ function measure(ad: number | null, sheet: number | null, passes: (v: number) =>
 const mentioned = (value: boolean | undefined): FitItem =>
   value ? { state: 'si', value: 'sí' } : { state: 'por_confirmar', value: UNKNOWN };
 
-/** Compara raíces: "plata" también vale para "plateado" y "blanco" para "blanca". */
-const isLightColor = (color: string, light: string[]) =>
-  light.some((name) => color.split(' ').some((word) => word.startsWith(normalize(name).slice(0, 4))));
+/** Compara raíces: "blanco" también vale para "blanca". El color del techo no cuenta: "rojo, techo negro" es rojo. */
+const isWantedColor = (color: string, wanted: string[]) =>
+  wanted.some((name) => color.split(/\btecho\b/)[0]!.split(' ').some((word) => word.startsWith(normalize(name).slice(0, 4))));
 
 /**
  * null si el anuncio no deja claro dónde está el coche. Manda el código postal, luego la
@@ -77,7 +77,7 @@ export function computeFit(input: FitInput, vehicle: Vehicle, preferences: Prefe
       ? { state: 'por_confirmar', value: UNKNOWN }
       : { state: state(vehicle.cola_alta), value: vehicle.cola_alta ? 'sí' : 'no', origin: 'ficha' },
     color: color
-      ? { state: state(isLightColor(color, preferences.color_claro)), value: input.color! }
+      ? { state: state(isWantedColor(color, preferences.color_claro)), value: input.color! }
       : { state: 'por_confirmar', value: UNKNOWN },
     precio: input.priceCash === null
       ? { state: 'por_confirmar', value: UNKNOWN }
