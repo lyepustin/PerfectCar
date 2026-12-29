@@ -1,6 +1,8 @@
 const base = document.body.dataset.base;
 const api = (path, method = 'GET', body) => fetch(`${base}api/${path}`, {
   method,
+  // Lo que se guarda llega al servidor aunque se cambie de página enseguida.
+  keepalive: method === 'PUT',
   headers: body ? { 'content-type': 'application/json' } : undefined,
   body: body ? JSON.stringify(body) : undefined,
 }).then((response) => {
@@ -35,8 +37,58 @@ async function refreshStars() {
     for (const button of stars()) setStar(button, ids.has(Number(button.dataset.favorite)));
   } catch { /* sin conexión se queda lo que había */ }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshStars(); });
-window.addEventListener('pageshow', (event) => { if (event.persisted) refreshStars(); });
+
+// Fichas abiertas que el servidor aún no ha confirmado. Si falla la conexión o se vuelve atrás muy deprisa, la lista las manda otra vez.
+const OPENED = 'perfectcar-abiertos';
+const unsent = () => JSON.parse(localStorage.getItem(OPENED) ?? '[]');
+const setUnsent = (ids) => localStorage.setItem(OPENED, JSON.stringify(ids));
+
+async function sendOpened() {
+  for (const id of unsent()) {
+    try {
+      await api(`abiertos/${id}`, 'PUT');
+      setUnsent(unsent().filter((other) => other !== id));
+    } catch { /* se queda para la próxima vez */ }
+  }
+}
+
+const car = document.querySelector('[data-car]')?.dataset.car;
+if (car) {
+  // Una página que el navegador carga por adelantado o para una vista previa está oculta: no cuenta como abierta.
+  const open = () => {
+    if (document.visibilityState !== 'visible') return;
+    document.removeEventListener('visibilitychange', open);
+    setUnsent([...new Set([...unsent(), car])]);
+    sendOpened();
+  };
+  document.addEventListener('visibilitychange', open);
+  open();
+}
+
+/** Quita la marca "Nuevo" de lo que ya se ha abierto, aquí o en otro móvil, y pone al día el número del filtro. */
+async function refreshNew() {
+  const count = document.querySelector('[data-count="nuevos"]');
+  const marked = document.querySelectorAll('[data-new]');
+  if (!count && !marked.length) return;
+  await sendOpened();
+  try {
+    const ids = new Set(await (await api('nuevos')).json());
+    const seen = [...marked].filter((card) => !ids.has(Number(card.dataset.new)));
+    // Con el filtro "Nuevos" puesto, esos coches ya no salen.
+    if (seen.length && count?.closest('[aria-current]')) { location.reload(); return; }
+    for (const card of seen) {
+      card.classList.remove('card-new');
+      card.removeAttribute('data-new');
+      card.querySelector('.badge-new')?.remove();
+    }
+    if (count) count.textContent = ids.size;
+  } catch { /* sin conexión se queda lo que había */ }
+}
+if (unsent().length) refreshNew();
+
+const refresh = () => { refreshStars(); refreshNew(); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+window.addEventListener('pageshow', (event) => { if (event.persisted) refresh(); });
 
 // Si una foto ya no existe, queda el texto "Sin foto" que hay debajo.
 document.addEventListener('error', (event) => { if (event.target.tagName === 'IMG') event.target.remove(); }, true);

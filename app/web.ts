@@ -10,7 +10,7 @@ import type { Db } from '../lib/db.ts';
 import { subscriptionSchema, type Push } from '../worker/push.ts';
 import type { SearchRequest } from '../worker/scheduler.ts';
 import { isRunning } from '../worker/search.ts';
-import { countListings, favoriteIds, getListing, lastRun, latestChecks, listListings, nearbySellers, PAGE_SIZE, setFavorite, SORTS, VIEWS, type View } from './data.ts';
+import { countListings, favoriteIds, getListing, lastRun, latestChecks, listListings, markOpened, nearbySellers, newIds, PAGE_SIZE, setFavorite, SORTS, VIEWS, type View } from './data.ts';
 import { carPage, listPage } from './views/cars.ts';
 import { genericPage, layout, type Html, type Tab } from './views/layout.ts';
 import { alarmsPage, preferencesPage, reportPage, vehiclesPage } from './views/viewers.ts';
@@ -120,6 +120,10 @@ export function createWeb({ db, code, push, loadConfig, searchNow, basePath = ''
   family.get('/api/favoritos', (c) => c.json(favoriteIds(db)));
   family.on(['PUT', 'DELETE'], '/api/favoritos/:id{[0-9]+}', (c) =>
     (setFavorite(db, Number(c.req.param('id')), c.req.method === 'PUT') ? c.body(null, 204) : c.notFound()));
+
+  // Abrir la ficha con un GET no la marca: lo pide la propia página cuando se ve. Así no cuentan las vistas previas de un enlace.
+  family.get('/api/nuevos', (c) => c.json(newIds(db)));
+  family.put('/api/abiertos/:id{[0-9]+}', (c) => (markOpened(db, Number(c.req.param('id'))) ? c.body(null, 204) : c.notFound()));
 
   family.post('/api/busqueda', (c) => {
     const result = searchNow();

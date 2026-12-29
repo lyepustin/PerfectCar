@@ -63,6 +63,12 @@ CREATE TABLE IF NOT EXISTS favorites (
   created_at TEXT NOT NULL
 ) STRICT;
 
+-- Coches cuya ficha ya se ha abierto: dejan de ser nuevos.
+CREATE TABLE IF NOT EXISTS opened (
+  listing_id INTEGER PRIMARY KEY REFERENCES listings(id) ON DELETE CASCADE,
+  opened_at TEXT NOT NULL
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS push_subscriptions (
   endpoint TEXT PRIMARY KEY,
   subscription TEXT NOT NULL,

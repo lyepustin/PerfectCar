@@ -24,12 +24,13 @@ const text = (value: unknown) => (value === null || value === undefined ? null :
 const number = (value: unknown) => (value === null || value === undefined ? null : Number(value));
 
 /**
- * Nuevo: apareció por primera vez en la última búsqueda terminada, sea la diaria o "Buscar ahora".
- * Una que falló entera no cuenta, y no borra las marcas.
+ * Nuevo: apareció por primera vez en la última búsqueda terminada, sea la diaria o "Buscar ahora",
+ * y su ficha no se ha abierto. Una búsqueda que falló entera no cuenta, y no borra las marcas.
  */
 const IS_NEW = `(status = 'activo' AND first_seen_at >= COALESCE((
   SELECT CASE WHEN json_extract(summary, '$.allNew') THEN '' ELSE started_at END
-  FROM runs WHERE status IN ('ok', 'incompleta') ORDER BY id DESC LIMIT 1), ''))`;
+  FROM runs WHERE status IN ('ok', 'incompleta') ORDER BY id DESC LIMIT 1), '')
+  AND NOT EXISTS (SELECT 1 FROM opened WHERE listing_id = listings.id))`;
 
 const UNKNOWN: FitItem = { state: 'por_confirmar', value: 'por confirmar' };
 /** Un coche de un modelo que ya no se busca conserva el encaje de su día, que puede no tener los criterios de hoy. */
@@ -95,6 +96,14 @@ export function setFavorite(db: Db, id: number, favorite: boolean): boolean {
   if (!db.prepare('SELECT 1 FROM listings WHERE id = ?').get(id)) return false;
   if (favorite) db.prepare('INSERT OR IGNORE INTO favorites (listing_id, created_at) VALUES (?, ?)').run(id, new Date().toISOString());
   else db.prepare('DELETE FROM favorites WHERE listing_id = ?').run(id);
+  return true;
+}
+
+export const newIds = (db: Db): number[] => db.prepare(`SELECT id FROM listings WHERE ${IS_NEW}`).all().map((row) => Number(row.id));
+
+export function markOpened(db: Db, id: number): boolean {
+  if (!db.prepare('SELECT 1 FROM listings WHERE id = ?').get(id)) return false;
+  db.prepare('INSERT OR IGNORE INTO opened (listing_id, opened_at) VALUES (?, ?)').run(id, new Date().toISOString());
   return true;
 }
 

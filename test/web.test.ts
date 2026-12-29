@@ -159,14 +159,49 @@ test('un coche nuevo lleva la etiqueta junto al nombre y su tarjeta otro fondo; 
 
   const list = await open('');
   const card = (name: string) => list.match(/<article[\s\S]*?<\/article>/g)!.find((html) => html.includes(name))!;
-  assert.match(card('EQB 300'), /<article class="card card-new">[\s\S]*<h2><span class="badge badge-new">Nuevo<\/span> <a /);
+  assert.match(card('EQB 300'), /<article class="card card-new" data-new="2">[\s\S]*<h2><span class="badge badge-new">Nuevo<\/span> <a /);
   assert.doesNotMatch(card('EQB 250'), /card-new|Nuevo/);
   assert.equal(linkTo(list, 'Nuevos 1'), `/f/${code}/?ver=nuevos`);
   const only = await open('?ver=nuevos');
   assert.match(only, /EQB 300/);
   assert.doesNotMatch(only, /EQB 250/);
-  assert.doesNotMatch(await open('coche/1'), /badge-new/);
-  assert.match(await open('coche/2'), /badge-new/);
+});
+
+test('abrir la ficha quita la marca y baja el número; pedir páginas con GET, no', async () => {
+  const own = openDb(':memory:');
+  const stock = [ad({ title: 'Mercedes-Benz EQB 250' })];
+  const search = (at: string) => runSearch(own, config, { http: noHttp, now: () => new Date(at), adapters: { uno: fakeAdapter(() => ({ ads: stock })) } });
+  await search('2026-12-27T07:00:00Z');
+  stock.push(ad({ externalId: 'b', km: 60_000 }), ad({ externalId: 'c', km: 90_000 }));
+  await search('2026-12-28T07:00:00Z');
+  const app = createWeb({ db: own, code, push: createPush({ db: own, dataDir: tempDir(), fingerprint: 'h' }), loadConfig: () => config, searchNow: () => 'iniciada' });
+  const open = async (path: string) => (await app.request(`/f/${code}/${path}`)).text();
+  const put = async (path: string, key = code) => (await app.request(`/f/${key}/api/${path}`, { method: 'PUT' })).status;
+  const check = async (...ids: number[]) => {
+    const list = await open('');
+    assert.deepEqual([...list.matchAll(/card-new" data-new="(\d+)"/g)].map((match) => Number(match[1])).sort(), ids);
+    assert.equal(list.match(/badge-new/g)?.length ?? 0, ids.length);
+    assert.ok(linkTo(list, `Nuevos ${ids.length}`));
+    assert.deepEqual((JSON.parse(await open('api/nuevos')) as number[]).sort(), ids);
+    assert.equal((await open('?ver=nuevos')).match(/<article/g)?.length ?? 0, ids.length);
+  };
+
+  await check(2, 3);
+  assert.match(await open('coche/2'), /<article class="car" data-car="2">/);
+  for (const method of ['GET', 'HEAD', 'POST']) await app.request(`/f/${code}/api/abiertos/2`, { method });
+  assert.equal(await put('abiertos/2', 'otro-codigo-000000000000000'), 404);
+  assert.equal(await put('abiertos/99'), 404);
+  await check(2, 3);
+
+  assert.equal(await put('abiertos/2'), 204);
+  await check(3);
+  assert.equal(await put('abiertos/2'), 204, 'abrirla otra vez no cambia nada');
+  assert.equal(await put('abiertos/1'), 204, 'un coche que no era nuevo también se puede abrir');
+  await check(3);
+
+  await search('2026-12-29T07:00:00Z');
+  await check();
+  assert.match(await open('?ver=nuevos'), /No queda ningún coche nuevo sin abrir/);
 });
 
 test('un enlace raro en un anuncio no llega al título', async () => {
