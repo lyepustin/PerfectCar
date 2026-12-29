@@ -16,9 +16,14 @@ const db = openDb(DATA_DIR);
 transaction(db, () => refreshAll(db, config, new Date().toISOString()));
 const log = (message: string) => console.log(message);
 const publicUrl = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL;
+const basePath = publicUrl ? new URL(publicUrl).pathname.replace(/\/+$/, '') : '';
 const push = createPush({ db, dataDir: DATA_DIR, fingerprint: accessFingerprint(code), publicUrl });
 
-const server = serve({ fetch: createWeb({ db, code, push, loadConfig: () => loadConfig() }).fetch, port: Number(process.env.PORT) || 3000 }, ({ port }) => {
+const server = serve({
+  fetch: createWeb({ db, code, push, loadConfig: () => loadConfig(), basePath }).fetch,
+  port: Number(process.env.PORT) || 3000,
+  hostname: process.env.HOST || undefined,
+}, ({ port }) => {
   log(`PerfectCar escucha en el puerto ${port}. Se abre en /f/<ACCESS_CODE>/`);
 });
 

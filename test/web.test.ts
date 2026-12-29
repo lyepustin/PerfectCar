@@ -47,6 +47,19 @@ test('con el código se abren todas las páginas', async () => {
   assert.equal(JSON.parse((await inside('manifest.webmanifest')).body).start_url, `/f/${code}/`);
 });
 
+test('detrás de un prefijo, todos los enlaces lo llevan', async () => {
+  const prefixed = createWeb({ db, code, push: createPush({ db, dataDir: tempDir(), fingerprint: 'h' }), loadConfig: () => config, basePath: '/perfectcar' });
+  const base = `/perfectcar/f/${code}/`;
+  assert.equal((await prefixed.request(`/f/${code}`)).headers.get('location'), base);
+  const manifest = JSON.parse(await (await prefixed.request(`/f/${code}/manifest.webmanifest`)).text());
+  assert.deepEqual([manifest.start_url, manifest.scope], [base, base]);
+  for (const path of ['', 'favoritos', 'coche/1', 'avisos', 'informe']) {
+    const body = await (await prefixed.request(`/f/${code}/${path}`)).text();
+    assert.match(body, new RegExp(`data-base="${base}"`));
+    assert.doesNotMatch(body, /(href|src)="\/f\//, path);
+  }
+});
+
 test('el texto de los anuncios no se ejecuta', async () => {
   assert.doesNotMatch((await inside('')).body, /<script>alert/);
 });
