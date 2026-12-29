@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Ad } from '../lib/types.ts';
 import { computeFit, distanceFromHome, meetsConditions, type FitInput } from '../worker/fit.ts';
+import { detectEquipment } from '../worker/extract.ts';
 import { matchAd } from '../worker/match.ts';
 import { carTitle, placeName, tidyAd } from '../worker/tidy.ts';
 import { ad, testConfig } from './helpers.ts';
@@ -42,6 +43,23 @@ test('del Tesla entra el Model Y, y del Grandland solo el eléctrico', () => {
   assert.equal(grandland('GS', null), 'no es eléctrico');
   // Aunque el anuncio diga "eléctrico", el nombre delata al híbrido.
   assert.equal(grandland('1.6 Turbo Hybrid4', 'Eléctrico'), 'variante excluida');
+});
+
+test('del Leapmotor C10 solo entra el BEV, aunque el portal llame eléctrico al REEV', () => {
+  const c10 = (title: string, over: Partial<Ad> = {}) => outcome({ make: 'Leapmotor', model: 'C10', title: `Leapmotor C10 ${title}`, ...over });
+  assert.equal(c10('BEV 69.9kWh Auto Style'), 'leapmotor-c10');
+  assert.equal(c10('Design Pro Max 430kW AWD'), 'leapmotor-c10');
+  for (const title of ['DESIGN REEV Design', 'REEV 1.5 28.8KWH DESIGN', 'Design 160kW Autonomía extendida', 'Design 28.4 kWh Auto']) assert.equal(c10(title), 'variante excluida', title);
+  assert.equal(c10('Design 160kW', { version: 'B11 LEAPMOTOR 1.5 EREV 18.8KWH DESIGN 218 5P' }), 'variante excluida');
+  assert.equal(c10('BEV 69.9kWh Auto Design', { equipment: detectEquipment('LEAPMOTOR C10 REEV Design') }), 'no es eléctrico');
+  assert.equal(c10('Design', { fuel: 'Electro/Gasolina' }), 'no es eléctrico');
+  assert.equal(c10('Design', { fuel: null }), 'no es eléctrico');
+});
+
+test('del Nissan Ariya entra el 4x2 y no el 4x4, que no llega de maletero', () => {
+  const ariya = (title: string) => outcome({ make: 'Nissan', model: 'Ariya', title: `Nissan Ariya ${title}` });
+  for (const title of ['Advance 63 kWh 4x2', '5p 87 kWh 4x2 Evolve CAR. 22kW', 'BEV 91KWH EVOLVE 22KW CHAR']) assert.equal(ariya(title), 'nissan-ariya', title);
+  for (const title of ['5p 87kWh Perf e-4ORCE Evolve+', 'Advance 87 kWh 4x4', 'NISMO 320kW 87 kWh']) assert.equal(ariya(title), 'variante excluida', title);
 });
 
 test('las medidas de ficha de cada modelo cumplen los mínimos', () => {

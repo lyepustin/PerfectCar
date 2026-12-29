@@ -60,7 +60,7 @@ Comprobado el 29/12/2026 desde un servidor en la nube; puede variar según desde
 
 La app se identifica, respeta `robots.txt`, va despacio y no intenta saltarse los bloqueos. Un portal que falla no afecta a los demás.
 
-Coches.net se lee con 25 segundos entre páginas, porque corta si se le piden seguidas. Solo eso tarda unos 6 minutos.
+Coches.net se lee con 25 segundos entre páginas, porque corta si se le piden seguidas. Solo eso tarda unos 8 minutos.
 
 ## Publicar en Render
 

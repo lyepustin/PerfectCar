@@ -117,7 +117,7 @@ test('schema.org y sitemaps', () => {
 
 test('ninguna fuente apunta ya a los modelos retirados', () => {
   for (const source of sources) for (const url of queryUrls(source)) assert.doesNotMatch(url, /xc40|ex40|explorer|id-?\.?4|\{/i, source.id);
-  assert.equal(queryUrls(sources.find((s) => s.id === 'motor-es')!).length, 12);
+  assert.equal(queryUrls(sources.find((s) => s.id === 'motor-es')!).length, 16);
 });
 
 test('si una página falla, se conservan las demás y se dice', async () => {
@@ -128,6 +128,8 @@ test('si una página falla, se conservan las demás y se dice', async () => {
 
 test('lee equipamiento y precio al contado en textos libres', () => {
   assert.deepEqual(detectEquipment('Cámara trasera. Sensores de aparcamiento delanteros. SoH 94%'), { camera: true, sensors: true, sohPercent: 94 });
+  assert.deepEqual(detectEquipment('35.980,00 € al contado LEAPMOTOR C10 REEV Design'), { rangeExtender: true });
+  assert.deepEqual(detectEquipment('LEAPMOTOR C10 BEV 69.9KWH STYLE 5P. No es REEV'), {});
   assert.deepEqual(detectEquipment('Control de crucero. Sin techo panorámico'), {});
   assert.equal(cashPriceInText('Precio financiado 29.900 €. Precio al contado: 32.900 €'), 32900);
   assert.equal(cashPriceInText('Oferta 29.900 €'), null);

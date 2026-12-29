@@ -155,6 +155,7 @@ export function detectEquipment(rawText: string): Equipment {
   if (affirmed(separated, PANORAMIC_ROOF)) found.panoramicRoof = true;
   if (affirmed(text, /camaras? (trasera|de (marcha|vision|aparcamiento|estacionamiento|reversa|360)|para (la )?(ayuda|marcha|vision|aparc)|360|perimetral|posterior)|vision 360|(con|y) (sensor y )?camara\b/)) found.camera = true;
   if (affirmed(text, /sensor(es)?( de| para)?( ayuda( al?| de)?)? (aparcamiento|parking|estacionamiento|proximidad)|\bparktronic\b|park distance|park pilot|\bpdc\b|(distancia|asistencia|ayuda) (de|al) (aparcamiento|estacionamiento)[a-z ]{0,30} con sensor/)) found.sensors = true;
+  if (/(?<!\bno (?:es )?)\b(?:reev|erev|range extender|extensor de (?:autonomia|rango))\b/.test(text)) found.rangeExtender = true;
   const soh = rawText.match(/(?:\bSoH\b|(?:salud|estado de salud)(?: de la)? bater[ií]a)[^\d%]{0,25}(\d{2,3})(?:[.,]\d+)?\s?%/i);
   if (soh && Number(soh[1]) >= 50 && Number(soh[1]) <= 100) found.sohPercent = Number(soh[1]);
   return found;

@@ -11,7 +11,7 @@ import { tempDir, testConfig } from './helpers.ts';
 
 test('la config del repo es válida y busca 30 minutos antes de la primera alarma', () => {
   const config = testConfig();
-  assert.deepEqual(config.vehicles.map((v) => v.id), ['mercedes-eqb', 'audi-q4', 'skoda-enyaq', 'mercedes-eqc', 'mg-s6', 'tesla-model-y', 'opel-grandland']);
+  assert.deepEqual(config.vehicles.map((v) => v.id), ['mercedes-eqb', 'audi-q4', 'skoda-enyaq', 'mercedes-eqc', 'mg-s6', 'tesla-model-y', 'opel-grandland', 'leapmotor-c10', 'nissan-ariya']);
   assert.equal(searchClock(config.notifications), '08:00');
 });
 
