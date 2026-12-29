@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createWeb } from '../app/web.ts';
+import { createWeb, publicPath } from '../app/web.ts';
 import { openDb } from '../lib/db.ts';
 import { createPush } from '../worker/push.ts';
 import { runSearch } from '../worker/search.ts';
@@ -47,6 +47,12 @@ test('con el código se abren todas las páginas', async () => {
   assert.equal(JSON.parse((await inside('manifest.webmanifest')).body).start_url, `/f/${code}/`);
 });
 
+test('la ruta sale de PUBLIC_URL', () => {
+  for (const url of [undefined, '', 'https://perfectcar.onrender.com', 'https://perfectcar.onrender.com/']) assert.equal(publicPath(url), '', url);
+  for (const url of ['https://web.example/perfectcar', 'https://web.example/perfectcar/']) assert.equal(publicPath(url), '/perfectcar', url);
+  for (const url of ['web.example/perfectcar', 'web.example:443/perfectcar', 'https://']) assert.throws(() => publicPath(url), /PUBLIC_URL/, url);
+});
+
 test('detrás de un prefijo, todos los enlaces lo llevan', async () => {
   const prefixed = createWeb({ db, code, push: createPush({ db, dataDir: tempDir(), fingerprint: 'h' }), loadConfig: () => config, basePath: '/perfectcar' });
   const base = `/perfectcar/f/${code}/`;
@@ -58,6 +64,9 @@ test('detrás de un prefijo, todos los enlaces lo llevan', async () => {
     assert.match(body, new RegExp(`data-base="${base}"`));
     assert.doesNotMatch(body, /(href|src)="\/f\//, path);
   }
+  // HSTS afectaría a las demás webs del mismo dominio.
+  assert.equal((await prefixed.request('/')).headers.get('strict-transport-security'), null);
+  assert.ok((await get('/')).headers.get('strict-transport-security'));
 });
 
 test('el texto de los anuncios no se ejecuta', async () => {

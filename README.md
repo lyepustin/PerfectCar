@@ -71,6 +71,56 @@ La app se identifica, respeta `robots.txt`, va despacio y no intenta saltarse lo
 
 Las claves de los avisos se crean solas en el disco. Si se pierde el disco, se pierden los favoritos y hay que volver a activar los avisos.
 
+## Publicar en tu propio servidor, detrás de nginx
+
+Hace falta Node 24, un dominio con HTTPS (sin él no hay avisos ni instalación en el móvil) y que nginx y la app estén en la misma máquina. El ejemplo la publica en `https://tu-web.es/perfectcar`, junto a otras webs.
+
+1. Descarga el repositorio en `/opt/perfectcar`, ejecuta `npm ci --omit=dev` y crea `/opt/perfectcar/.env`, legible solo para el usuario de la app (`chmod 600 .env`). El código sale de `npm run new-code`:
+
+```bash
+ACCESS_CODE=
+HOST=127.0.0.1
+PORT=3000
+DATA_DIR=/opt/perfectcar/data
+PUBLIC_URL=https://tu-web.es/perfectcar
+SEARCH_PARALLEL=off
+```
+
+`HOST` evita que se pueda entrar sin pasar por nginx. La ruta de `PUBLIC_URL` se añade a todos los enlaces. `SEARCH_PARALLEL=off` lee los portales de uno en uno: tarda más, pero gasta menos memoria.
+
+2. Crea `/etc/systemd/system/perfectcar.service`, con tu usuario y la ruta que dé `which node`, y actívalo con `sudo systemctl enable --now perfectcar`:
+
+```ini
+[Unit]
+Description=PerfectCar
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=perfectcar
+WorkingDirectory=/opt/perfectcar
+EnvironmentFile=/opt/perfectcar/.env
+ExecStart=/usr/bin/node app/server.ts
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+3. Añade esto al bloque `server` con HTTPS de tu web y recarga nginx con `sudo nginx -t && sudo systemctl reload nginx`:
+
+```nginx
+location /perfectcar/ {
+    proxy_pass http://127.0.0.1:3000/;
+    proxy_set_header Host $host;
+    access_log off;
+}
+```
+
+La barra final de `proxy_pass` es la que quita `/perfectcar` antes de llegar a la app; sin ella solo sale la página genérica. `access_log off` evita que el código secreto, que va en la dirección, quede escrito en los registros de nginx.
+
+La app se abre en `https://tu-web.es/perfectcar/f/<código>/`. Para actualizarla o aplicar cambios de `config/`: `git pull && npm ci --omit=dev && sudo systemctl restart perfectcar`. Haz copia de seguridad de `DATA_DIR`: ahí están los favoritos y las claves de los avisos.
+
 ## Usarla en local
 
 Con Node 24:

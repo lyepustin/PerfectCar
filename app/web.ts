@@ -33,6 +33,13 @@ export interface WebOptions {
   basePath?: string;
 }
 
+/** Ruta en la que se publica la app, sin barra final: "" si está en la raíz del dominio. */
+export function publicPath(publicUrl: string | undefined): string {
+  if (!publicUrl) return '';
+  if (!/^https?:\/\//.test(publicUrl) || !URL.canParse(publicUrl)) throw new Error('PUBLIC_URL no vale: tiene que ser la dirección completa, como https://tu-web.es/perfectcar');
+  return new URL(publicUrl).pathname.replace(/\/+$/, '');
+}
+
 export function createWeb({ db, code, push, loadConfig, basePath = '' }: WebOptions) {
   const app = new Hono();
   const base = `${basePath}/f/${code}/`;
@@ -45,7 +52,8 @@ export function createWeb({ db, code, push, loadConfig, basePath = '' }: WebOpti
     c.header('Referrer-Policy', 'no-referrer');
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Content-Security-Policy', CSP);
-    c.header('Strict-Transport-Security', 'max-age=31536000');
+    // Vale para todo el dominio: si se comparte con otras webs, le toca decidirlo al proxy.
+    if (!basePath) c.header('Strict-Transport-Security', 'max-age=31536000');
     if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-store');
   });
 

@@ -7,7 +7,7 @@ import { reviewSources } from '../worker/review-sources.ts';
 import { createScheduler } from '../worker/scheduler.ts';
 import { refreshAll } from '../worker/store.ts';
 import { runSearch } from '../worker/search.ts';
-import { createWeb } from './web.ts';
+import { createWeb, publicPath } from './web.ts';
 
 const code = requireAccessCode();
 const config = loadConfig();
@@ -16,7 +16,7 @@ const db = openDb(DATA_DIR);
 transaction(db, () => refreshAll(db, config, new Date().toISOString()));
 const log = (message: string) => console.log(message);
 const publicUrl = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL;
-const basePath = publicUrl ? new URL(publicUrl).pathname.replace(/\/+$/, '') : '';
+const basePath = publicPath(publicUrl);
 const push = createPush({ db, dataDir: DATA_DIR, fingerprint: accessFingerprint(code), publicUrl });
 
 const server = serve({
@@ -24,7 +24,7 @@ const server = serve({
   port: Number(process.env.PORT) || 3000,
   hostname: process.env.HOST || undefined,
 }, ({ port }) => {
-  log(`PerfectCar escucha en el puerto ${port}. Se abre en /f/<ACCESS_CODE>/`);
+  log(`PerfectCar escucha en el puerto ${port}. Se abre en ${basePath}/f/<ACCESS_CODE>/`);
 });
 
 let timer: NodeJS.Timeout | undefined;
