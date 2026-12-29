@@ -68,6 +68,9 @@ test('color, equipamiento y año', () => {
   assert.equal(fit({ color: null }).color.state, 'por_confirmar');
   assert.equal(fit({ equipment: { camera: true } }).camara_sensores.state, 'por_confirmar');
   assert.equal(fit({ equipment: { camera: true, sensors: true } }).camara_sensores.state, 'si');
+  assert.equal(fit().asientos_ventilados.state, 'por_confirmar');
+  const { asientos_ventilados, asientos_calefactables, techo_panoramico } = fit({ equipment: { ventilatedSeats: true, heatedSeats: true, panoramicRoof: true } });
+  assert.deepEqual([asientos_ventilados.state, asientos_calefactables.state, techo_panoramico.state], ['si', 'si', 'si']);
   assert.deepEqual(fit({ year: null, unregistered: true }).ano, { state: 'si', value: 'sin matricular' });
 });
 
@@ -84,6 +87,10 @@ test('corrige precios de reclamo, mayúsculas y códigos postales imposibles', (
   assert.equal(tidyAd(ad({ city: 'MURCIA', province: null, postalCode: '03007' })).postalCode, null);
   assert.equal(tidyAd(ad({ city: 'CONCENTAINA', province: null, postalCode: '03820', position: [38.72, -0.45] })).province, 'Alicante');
   assert.equal(placeName("L'HOSPITALET DE LLOBREGAT"), "L'Hospitalet de Llobregat");
+});
+
+test('el equipamiento también se lee en el título', () => {
+  assert.deepEqual(tidyAd(ad({ title: 'EQB 250 techo panorámico', equipment: { camera: true } })).equipment, { panoramicRoof: true, camera: true });
 });
 
 test('limpia títulos repetidos', () => {

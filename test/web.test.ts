@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createWeb, publicPath } from '../app/web.ts';
 import { openDb } from '../lib/db.ts';
+import type { Ad } from '../lib/types.ts';
 import { createPush } from '../worker/push.ts';
+import type { SearchRequest } from '../worker/scheduler.ts';
 import { runSearch } from '../worker/search.ts';
 import { ad, configWith, fakeAdapter, noHttp, tempDir } from './helpers.ts';
 
@@ -10,7 +12,9 @@ const code = 'codigo-de-prueba-000000000';
 const db = openDb(':memory:');
 const config = configWith('uno');
 await runSearch(db, config, { http: noHttp, adapters: { uno: fakeAdapter(() => ({ ads: [ad({ title: 'EQB <script>alert(1)</script>' })] })) } });
-const web = createWeb({ db, code, push: createPush({ db, dataDir: tempDir(), fingerprint: 'h', send: (async () => {}) as never }), loadConfig: () => config });
+let asked = 0;
+let answer: SearchRequest = 'iniciada';
+const web = createWeb({ db, code, push: createPush({ db, dataDir: tempDir(), fingerprint: 'h', send: (async () => {}) as never }), loadConfig: () => config, searchNow: () => { asked++; return answer; } });
 const get = async (path: string, init?: RequestInit) => {
   const response = await web.request(path, init);
   return { status: response.status, headers: response.headers, body: await response.text() };
@@ -39,7 +43,7 @@ test('nada se indexa ni filtra la dirección', async () => {
 
 test('con el código se abren todas las páginas', async () => {
   assert.equal((await get(`/f/${code}`)).headers.get('location'), `/f/${code}/`);
-  for (const path of ['', '?ver=cumplen', '?ver=nuevos', '?ver=cerca', '?ver=retirados', '?ver=raro&p=-4', 'favoritos', 'coche/1', 'modelos', 'preferencias', 'avisos', 'informe', 'manifest.webmanifest', 'sw.js', 'estilo.css']) {
+  for (const path of ['', '?ver=cumplen', '?ver=nuevos', '?ver=cerca', '?ver=retirados', '?ver=raro&orden=raro&p=-4', '?orden=precio&p=99', 'favoritos?orden=cercania', 'favoritos', 'coche/1', 'modelos', 'preferencias', 'avisos', 'informe', 'manifest.webmanifest', 'sw.js', 'estilo.css']) {
     assert.equal((await inside(path)).status, 200, path);
   }
   assert.equal((await inside('coche/99')).status, 404);
@@ -54,7 +58,7 @@ test('la ruta sale de PUBLIC_URL', () => {
 });
 
 test('detrás de un prefijo, todos los enlaces lo llevan', async () => {
-  const prefixed = createWeb({ db, code, push: createPush({ db, dataDir: tempDir(), fingerprint: 'h' }), loadConfig: () => config, basePath: '/perfectcar' });
+  const prefixed = createWeb({ db, code, push: createPush({ db, dataDir: tempDir(), fingerprint: 'h' }), loadConfig: () => config, searchNow: () => 'iniciada', basePath: '/perfectcar' });
   const base = `/perfectcar/f/${code}/`;
   assert.equal((await prefixed.request(`/f/${code}`)).headers.get('location'), base);
   const manifest = JSON.parse(await (await prefixed.request(`/f/${code}/manifest.webmanifest`)).text());
@@ -75,6 +79,8 @@ test('el texto de los anuncios no se ejecuta', async () => {
 
 test('las preferencias enseñan lo que dice el fichero: blanco o negro', async () => {
   const { body } = await inside('preferencias');
+  for (const label of ['Asientos ventilados', 'Asientos calefactables', 'Techo panorámico', 'Cámara y sensores']) assert.ok(body.includes(label), label);
+  assert.doesNotMatch(body + (await inside('coche/1')).body, /\bACC\b|bomba de calor/i);
   assert.match(body, /blanco o negro/);
   assert.doesNotMatch(body, /plata|beige/i);
 });
@@ -97,4 +103,75 @@ test('suscripción a los avisos', async () => {
   assert.equal((await post('api/suscripcion', { endpoint: 'https://evil.example/x', keys: { p256dh: 'p', auth: 'a' } })).status, 400);
   assert.equal((await inside('api/suscripcion', { method: 'POST', body: 'x' })).status, 400);
   assert.equal((await post('api/suscripcion', { endpoint: 'x'.repeat(20_000) })).status, 413);
+});
+
+/** Una web aparte, con los anuncios que se pidan en cada portal. */
+async function webWith(stock: Record<string, Ad[]>, basePath = '/perfectcar') {
+  const own = openDb(':memory:');
+  const using = configWith(...Object.keys(stock));
+  await runSearch(own, using, { http: noHttp, adapters: Object.fromEntries(Object.entries(stock).map(([id, ads]) => [id, fakeAdapter(() => ({ ads }))])) });
+  const app = createWeb({ db: own, code, push: createPush({ db: own, dataDir: tempDir(), fingerprint: 'h' }), loadConfig: () => using, searchNow: () => 'iniciada', basePath });
+  return async (path: string) => (await app.request(`/f/${code}/${path}`)).text();
+}
+const links = (body: string) => [...body.matchAll(/<a\b[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)]
+  .map(([, href, text]) => [text!.replace(/<[^>]*>/g, '').trim(), href!.replaceAll('&amp;', '&')] as const);
+const linkTo = (body: string, text: string) => links(body).find(([label]) => label === text)?.[1];
+
+test('las páginas y los filtros conservan el orden, con y sin prefijo', async () => {
+  for (const prefix of ['/perfectcar', '']) {
+    const open = await webWith({ uno: Array.from({ length: 45 }, (_, i) => ad({ externalId: String(i), km: 10_000 + i * 1_000 })) }, prefix);
+    const base = `${prefix}/f/${code}/`;
+    const second = await open('?ver=cumplen&orden=precio&p=2');
+    assert.equal(second.match(/<article/g)!.length, 20);
+    assert.match(second, /Página 2 de 3/);
+    assert.equal(linkTo(second, 'Anterior'), `${base}?ver=cumplen&orden=precio`);
+    assert.equal(linkTo(second, 'Siguiente'), `${base}?ver=cumplen&orden=precio&p=3`);
+    assert.equal(linkTo(second, 'Cercanía'), `${base}?ver=cumplen&orden=cercania`);
+    assert.equal(linkTo(second, 'Más reciente'), `${base}?ver=cumplen`);
+    assert.equal(linkTo(second, 'Todos 45'), `${base}?orden=precio`);
+    const last = await open('?orden=precio&p=99');
+    assert.match(last, /Página 3 de 3/);
+    assert.equal(linkTo(last, 'Siguiente'), undefined);
+    assert.equal(linkTo(await open(''), 'Anterior'), undefined);
+  }
+});
+
+test('el título abre el primer anuncio en otra pestaña y la ficha enseña todos', async () => {
+  const open = await webWith({ uno: [ad()], dos: [ad({ externalId: 'z', url: 'https://dos.example/z', km: 30_050 })] });
+  const list = await open('');
+  assert.match(list, /<h2><a href="https:\/\/portal\.example\/a1" target="_blank" rel="noopener noreferrer">/);
+  assert.equal(linkTo(list, 'Ver ficha'), `/perfectcar/f/${code}/coche/1`);
+  assert.match(list, new RegExp(`class="photo" href="/perfectcar/f/${code}/coche/1"`));
+  const car = await open('coche/1');
+  assert.match(car, /https:\/\/portal\.example\/a1[\s\S]*https:\/\/dos\.example\/z/);
+});
+
+test('un enlace raro en un anuncio no llega al título', async () => {
+  const open = await webWith({ uno: [ad({ url: 'javascript:alert(1)' })] });
+  assert.doesNotMatch(await open(''), /href="javascript/);
+});
+
+test('la fecha dice si es de publicación o de la primera vez que se vio', async () => {
+  const open = await webWith({ uno: [ad({ publishedAt: '2026-11-05T10:00:00.000Z' }), ad({ externalId: 'b', km: 60_000, publishedAt: null })] });
+  for (const body of [await open(''), await open('coche/1') + await open('coche/2')]) {
+    assert.match(body, /Publicado el <time[^>]*>5 nov 2026/);
+    assert.match(body, /Visto por primera vez el <time[^>]*>[^<]*\(hoy\)/);
+  }
+});
+
+test('buscar ahora: solo con el código, y dice si ya hay una en marcha', async () => {
+  assert.equal((await get('/f/otro-codigo-000000000000000/api/busqueda', { method: 'POST' })).status, 404);
+  assert.equal(asked, 0);
+  const started = await inside('api/busqueda', { method: 'POST' });
+  assert.deepEqual([started.status, JSON.parse(started.body)], [202, { result: 'iniciada' }]);
+  answer = 'buscando';
+  const refused = await inside('api/busqueda', { method: 'POST' });
+  assert.deepEqual([refused.status, JSON.parse(refused.body)], [200, { result: 'buscando' }]);
+
+  assert.deepEqual(JSON.parse((await inside('api/busqueda')).body), { running: false, status: 'ok', newListings: 1 });
+  const id = db.prepare('INSERT INTO runs (local_date, started_at) VALUES (?, ?)').run('2026-12-29', new Date().toISOString()).lastInsertRowid;
+  assert.equal(JSON.parse((await inside('api/busqueda')).body).running, true);
+  for (const path of ['', 'informe']) assert.match((await inside(path)).body, /data-running="true"[\s\S]*id="search-start" disabled[\s\S]*Buscando ahora/, path);
+  db.prepare('DELETE FROM runs WHERE id = ?').run(id);
+  assert.match((await inside('')).body, /data-running="false"/);
 });

@@ -3,6 +3,7 @@ import { searchClock, type Config } from '../../lib/config.ts';
 import type { Run, SourceCheck } from '../data.ts';
 import { clock, day, euros, measure, plural, safeUrl } from './format.ts';
 import { icon, LABELS } from './icons.ts';
+import { searchBox } from './search-box.ts';
 
 const DAY_NAMES = { lunes: 'lunes', martes: 'martes', miercoles: 'miércoles', jueves: 'jueves', viernes: 'viernes', sabado: 'sábado', domingo: 'domingo' } as const;
 const readOnly = (file: string) => html`<p class="note">Solo lectura. Se cambia en <code>config/${file}</code>.</p>`;
@@ -68,9 +69,10 @@ export function alarmsPage({ notifications }: Config, vapidPublicKey: string, ba
 const SOURCE_STATUS = { ok: 'Leído', parcial: 'A medias', bloqueada: 'Bloqueado', error: 'Falló' } as const;
 const CHECK_RESULT: Record<string, string> = { ok: 'Funciona', fallo: 'Falla', anadida: 'Añadida', pendiente: 'Pendiente', sin_modelos: 'Sin modelos' };
 
-export function reportPage({ base, run, checks, sellers, gone }: { base: string; run: Run | null; checks: SourceCheck[]; sellers: string[]; gone: number }) {
+export function reportPage({ base, run, running, checks, sellers, gone }: { base: string; run: Run | null; running: boolean; checks: SourceCheck[]; sellers: string[]; gone: number }) {
   const summary = run?.summary;
   return html`<header class="top"><h1>Informe</h1><p>${run?.finishedAt ? `Búsqueda de ${day(run.finishedAt)} a las ${clock(run.finishedAt)}` : 'Aún no hay búsquedas'}</p></header>
+    ${searchBox(running, `${base}informe`)}
     ${run?.error ? html`<p class="notice">La búsqueda falló: ${run.error}</p>` : ''}
     ${summary ? html`
       <dl class="totals"><div><dt>En la lista</dt><dd>${summary.activeListings}</dd></div><div><dt>Nuevos</dt><dd>${summary.newListings}</dd></div><div><dt>Bajan de precio</dt><dd>${summary.priceDrops}</dd></div><div><dt>Retirados</dt><dd>${summary.gone}</dd></div></dl>

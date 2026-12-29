@@ -89,8 +89,9 @@ export function computeFit(input: FitInput, vehicle: Vehicle, preferences: Prefe
     distancia: distance === null
       ? { state: 'por_confirmar', value: UNKNOWN }
       : { state: state(distance <= preferences.casa.radio_km), value: `${distance} km` },
-    acc: mentioned(input.equipment.acc),
-    bomba_calor: mentioned(input.equipment.heatPump),
+    asientos_ventilados: mentioned(input.equipment.ventilatedSeats),
+    asientos_calefactables: mentioned(input.equipment.heatedSeats),
+    techo_panoramico: mentioned(input.equipment.panoramicRoof),
     camara_sensores: camera && sensors
       ? { state: 'si', value: 'sí' }
       : { state: 'por_confirmar', value: camera ? 'cámara sí, sensores por confirmar' : sensors ? 'sensores sí, cámara por confirmar' : UNKNOWN },

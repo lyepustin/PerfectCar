@@ -2,8 +2,11 @@
 
 Buscador diario de SUV eléctricos de segunda mano en Alicante y Murcia, para uso familiar. Cada mañana lee los portales, junta los anuncios repetidos, descarta lo que no encaja y avisa al móvil. La lista y los favoritos son los mismos para toda la familia.
 
-- **Coches**: del anuncio más reciente al más antiguo, con precio, km, distancia a casa, medidas e iconos. Icono en color: cumple. En gris: no cumple o falta confirmarlo.
-- **Ficha**: enlaces a los anuncios originales y lo que hay que preguntar al vendedor (batería, ACC, bomba de calor, precio al contado).
+- **Coches**: 20 por página, con precio, fecha, km, distancia a casa, medidas e iconos. Se ordenan por más reciente, precio, cercanía o más preferencias (más iconos en color). Icono en color: cumple. En gris: no cumple o falta confirmarlo.
+- El **título** de un coche abre el anuncio original en otra pestaña. La **foto** y "Ver ficha" abren la ficha.
+- **Ficha**: enlaces a todos los anuncios del coche y lo que hay que preguntar al vendedor (batería, asientos, techo, precio al contado).
+- **Fecha**: la de publicación si el portal la da ("Publicado el…"). Si no, el día que apareció aquí ("Visto por primera vez el…").
+- **Buscar ahora**, en la lista y en el informe: empieza una búsqueda sin esperar a la de cada mañana. Tarda varios minutos y no revisa las fuentes. Solo puede haber una a la vez.
 - **Modelos, Preferencias y Avisos**: enseñan los criterios. Solo se cambian en los ficheros de `config/`.
 - **Informe**: qué portales se leyeron, cuáles fallaron y qué fuentes se han añadido. Si alguno falla, la lista avisa de que ese día está incompleta.
 
@@ -14,7 +17,7 @@ El precio financiado se enseña aparte y nunca cuenta como bueno. La app no cont
 No hay usuarios ni contraseñas. La app se abre solo en `https://<tu-servicio>/f/<código>/`; en cualquier otra dirección sale una página genérica. Los buscadores tienen prohibido indexarla.
 
 - El código vive en la variable `ACCESS_CODE` del servidor. **No lo escribas en este repositorio, que es público**, ni en issues o capturas.
-- Quien tenga el enlace puede ver la lista y tocar los favoritos. Compártelo solo con la familia.
+- Quien tenga el enlace puede ver la lista, tocar los favoritos y empezar una búsqueda. Compártelo solo con la familia.
 - **Para cambiarlo**: genera otro con `npm run new-code`, ponlo en `ACCESS_CODE` y reinicia. El enlace viejo deja de funcionar y los móviles antiguos dejan de recibir avisos. Los coches y los favoritos se conservan. Hay que volver a instalar la app con el enlace nuevo.
 
 ## Instalar en el iPhone

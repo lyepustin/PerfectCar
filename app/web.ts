@@ -8,7 +8,9 @@ import { sameCode } from '../lib/access.ts';
 import type { Config } from '../lib/config.ts';
 import type { Db } from '../lib/db.ts';
 import { subscriptionSchema, type Push } from '../worker/push.ts';
-import { countListings, favoriteIds, getListing, isRunning, lastRun, latestChecks, listListings, nearbySellers, setFavorite, VIEWS, type View } from './data.ts';
+import type { SearchRequest } from '../worker/scheduler.ts';
+import { isRunning } from '../worker/search.ts';
+import { countListings, favoriteIds, getListing, lastRun, latestChecks, listListings, nearbySellers, PAGE_SIZE, setFavorite, SORTS, VIEWS, type View } from './data.ts';
 import { carPage, listPage } from './views/cars.ts';
 import { genericPage, layout, type Html, type Tab } from './views/layout.ts';
 import { alarmsPage, preferencesPage, reportPage, vehiclesPage } from './views/viewers.ts';
@@ -29,6 +31,8 @@ const CSP = [
 
 export interface WebOptions {
   db: Db; code: string; push: Push; loadConfig: () => Config;
+  /** Empieza una búsqueda en segundo plano, si no hay otra. */
+  searchNow: () => SearchRequest;
   /** "/perfectcar" si la app se publica dentro de otra web. El proxy quita ese prefijo; aquí solo se pone en los enlaces. */
   basePath?: string;
 }
@@ -40,7 +44,7 @@ export function publicPath(publicUrl: string | undefined): string {
   return new URL(publicUrl).pathname.replace(/\/+$/, '');
 }
 
-export function createWeb({ db, code, push, loadConfig, basePath = '' }: WebOptions) {
+export function createWeb({ db, code, push, loadConfig, searchNow, basePath = '' }: WebOptions) {
   const app = new Hono();
   const base = `${basePath}/f/${code}/`;
   const generic = (c: Context, status: 200 | 404 | 500) => c.html(genericPage, status);
@@ -68,8 +72,11 @@ export function createWeb({ db, code, push, loadConfig, basePath = '' }: WebOpti
   const family = new Hono();
 
   const list = (c: Context, view: View) => {
-    const number = Math.max(1, Math.min(1000, Number.parseInt(c.req.query('p') ?? '1', 10) || 1));
-    const props = { base, view, page: number, cars: listListings(db, view, number), counts: countListings(db), run: lastRun(db), running: isRunning(db) };
+    const counts = countListings(db);
+    const sort = SORTS.find((name) => name === c.req.query('orden')) ?? 'reciente';
+    const pages = Math.max(1, Math.ceil(counts[view] / PAGE_SIZE));
+    const number = Math.max(1, Math.min(pages, Number.parseInt(c.req.query('p') ?? '1', 10) || 1));
+    const props = { base, view, sort, page: number, pages, cars: listListings(db, view, number, sort), counts, run: lastRun(db), running: isRunning(db) };
     return page(c, view === 'favoritos' ? 'Favoritos' : 'Coches', view === 'favoritos' ? 'favoritos' : 'coches', listPage(props));
   };
   // Fuera de "family" porque Hono distingue la barra final y ahí se perdería.
@@ -85,7 +92,7 @@ export function createWeb({ db, code, push, loadConfig, basePath = '' }: WebOpti
   family.get('/preferencias', (c) => page(c, 'Preferencias', 'preferencias', preferencesPage(loadConfig())));
   family.get('/avisos', (c) => page(c, 'Avisos', 'avisos', alarmsPage(loadConfig(), push.publicKey, base)));
   family.get('/informe', (c) => page(c, 'Informe', null, reportPage({
-    base, run: lastRun(db), checks: latestChecks(db), sellers: nearbySellers(db, loadConfig()), gone: countListings(db).retirados,
+    base, run: lastRun(db), running: isRunning(db), checks: latestChecks(db), sellers: nearbySellers(db, loadConfig()), gone: countListings(db).retirados,
   })));
 
   family.get('/manifest.webmanifest', (c) => c.body(JSON.stringify({
@@ -106,6 +113,15 @@ export function createWeb({ db, code, push, loadConfig, basePath = '' }: WebOpti
   family.get('/api/favoritos', (c) => c.json(favoriteIds(db)));
   family.on(['PUT', 'DELETE'], '/api/favoritos/:id{[0-9]+}', (c) =>
     (setFavorite(db, Number(c.req.param('id')), c.req.method === 'PUT') ? c.body(null, 204) : c.notFound()));
+
+  family.post('/api/busqueda', (c) => {
+    const result = searchNow();
+    return c.json({ result }, result === 'iniciada' ? 202 : 200);
+  });
+  family.get('/api/busqueda', (c) => {
+    const run = lastRun(db);
+    return c.json({ running: isRunning(db), status: run?.status ?? null, newListings: run?.summary?.newListings ?? 0 });
+  });
 
   const readBody = async <T>(c: Context, schema: z.ZodType<T>): Promise<T | null> => {
     const parsed = schema.safeParse(await c.req.json().catch(() => null));

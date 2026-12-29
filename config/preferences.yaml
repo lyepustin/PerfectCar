@@ -33,10 +33,11 @@ casa:
   longitud: -0.735
   radio_km: 60
 
-equipamiento: [acc, bomba_calor, camara_sensores]
+# El icono se enciende si el anuncio lo menciona. Si no dice nada, queda en gris.
+equipamiento: [asientos_ventilados, asientos_calefactables, techo_panoramico, camara_sensores]
 
 # Qué iconos tienen que estar en color para que un coche "cumpla tus condiciones"
 # en el aviso y en el filtro "Cumplen" de la lista.
 # Opciones: altura, largo, maletero, cola_alta, color, precio, zona, distancia,
-#           acc, bomba_calor, camara_sensores, ano
+#           asientos_ventilados, asientos_calefactables, techo_panoramico, camara_sensores, ano
 cumple_si: [altura, largo, maletero, cola_alta, precio, ano, zona, distancia]

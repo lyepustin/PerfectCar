@@ -1,7 +1,7 @@
 import type { Ad } from '../../lib/types.ts';
 import { toInt } from '../../lib/text.ts';
 import { toIso } from '../../lib/time.ts';
-import { flightData, jsonAfter, type Json } from '../extract.ts';
+import { detectEquipment, flightData, flightText, flightVehicle, jsonAfter, type Json } from '../extract.ts';
 import { ParseError } from '../http.ts';
 import { searchPages, withParam, type Adapter, type ParsedPage } from './types.ts';
 
@@ -30,10 +30,17 @@ export function parseList(html: string): ParsedPage {
   };
 }
 
+export function parseDetail(html: string): Partial<Ad> {
+  const flight = flightData(html);
+  const vehicle = flightVehicle(flight);
+  const extras = (vehicle.sheet?.extras ?? []).map((extra: Json) => (typeof extra === 'string' ? extra : extra?.name ?? extra?.description));
+  return {
+    color: vehicle.sheet?.colors?.exterior?.color ?? null,
+    equipment: detectEquipment([...extras, flightText(flight, vehicle.description)].filter(Boolean).join(' . ')),
+  };
+}
+
 export const motorEs: Adapter = {
   search: (context) => searchPages(context, parseList, (url, page) => withParam(url, 'pagina', page)),
-  async detail(ad, http) {
-    const color = flightData((await http.get(ad.url)).body).match(/"colors":\{"exterior":\{"color":"([^"]+)"/)?.[1];
-    return { color: color ?? null };
-  },
+  detail: async (ad, http) => parseDetail((await http.get(ad.url)).body),
 };

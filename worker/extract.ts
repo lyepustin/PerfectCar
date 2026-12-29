@@ -21,6 +21,24 @@ export function flightData(html: string): string {
   return text;
 }
 
+/** La ficha de un coche en Motor.es y OcasionPlus. Lleva el "id" delante porque los textos de la web también traen un "vehicle". */
+export function flightVehicle(flight: string): Json {
+  const at = flight.indexOf('"vehicle":{"id":');
+  if (at < 0) throw new ParseError('la página ya no trae la ficha del anuncio');
+  return jsonAfter(flight.slice(at), '"vehicle":');
+}
+
+/** Los textos largos van aparte: en su sitio queda "$e0" y en otro trozo "e0:T665,", con la longitud en bytes. */
+export function flightText(flight: string, value: unknown): string {
+  if (typeof value !== 'string') return '';
+  if (!/^\$[0-9a-f]+$/.test(value)) return value;
+  const match = flight.match(new RegExp(`(?<![0-9a-z])${value.slice(1)}:T([0-9a-f]+),`));
+  if (!match) return '';
+  const start = match.index! + match[0].length;
+  const bytes = parseInt(match[1]!, 16);
+  return Buffer.from(flight.slice(start, start + bytes)).subarray(0, bytes).toString();
+}
+
 /** Lee el objeto o lista JSON que empieza justo después de `marker`. */
 export function jsonAfter(text: string, marker: string): Json {
   const at = text.indexOf(marker);
@@ -84,6 +102,7 @@ export function jsonLdAds(html: string, baseUrl: string): Ad[] {
       postalCode: address.postalCode ?? null,
       color: nameOf(v.color) || null,
       photos: [v.image].flat().map((image) => (typeof image === 'string' ? image : image?.url ?? image?.contentUrl)).filter(Boolean),
+      equipment: detectEquipment(typeof v.description === 'string' ? stripHtml(v.description) : ''),
     };
   });
 }
@@ -99,12 +118,41 @@ const affirmed = (text: string, pattern: RegExp): boolean => {
   return false;
 };
 
+/**
+ * Como `normalize`, pero conserva dónde acaba cada dato: "." separa equipamientos distintos y "," solo
+ * separa adjetivos. Sin esto, "asientos deportivos, discos ventilados" serían asientos ventilados.
+ */
+const phrases = (rawText: string): string => rawText
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/\s[-–]\s|[.;|•·*\n]+/g, ' . ')
+  .replace(/[,:()]/g, ' , ')
+  .replace(/[^a-z0-9.,]+/g, ' ');
+
+const SEAT = '\\b(?:asientos?|butacas?)';
+/** Lo que puede ir entre "asientos" y "calefactables" sin que se esté hablando ya de otra cosa. */
+const SEAT_DETAIL = `(?: (?:,|de|del|la|los|las|el|en|con|y|e|o|para|ambos|cuero|piel|tela|alcantara|deportivos?|sport|confort|multicontorno|individuales|independientes|delanter[oa]s?|traser[oa]s?|conductor|acompanante|pasajero|copiloto|electric[oa]s?|electricamente|ajustables?|regulables?|regulacion|ajuste|apoyo|lumbar|memoria|masaje|funcion|calefactables?|calefactad[oa]s?|calefaccion|ventilad[oa]s?|ventilacion|climatizad[oa]s?|refrigerad[oa]s?))*?`;
+const HEATED_SEATS = new RegExp([
+  `${SEAT}${SEAT_DETAIL} (?:calefactables?|calefactad[oa]s?|termicos?|(?<!, )calefaccion)\\b`,
+  `${SEAT}${SEAT_DETAIL} y (?:el )?volante (?:calefactables|calefactados)\\b`,
+  '\\bcalefaccion(?: (?:de|del|en|para|los|las|el|la|ambos|delanter[oa]s?|traser[oa]s?))* asientos?\\b',
+  '\\bheated (?:front |rear )?seats?\\b',
+].join('|'));
+const VENTILATED_SEATS = new RegExp([
+  `${SEAT}${SEAT_DETAIL} (?:ventilad[oa]s?|climatizad[oa]s?|refrigerad[oa]s?|(?<!, )(?:ventilacion|climatizacion|refrigeracion))\\b`,
+  // "Salidas de ventilación de los asientos traseros" son rejillas de aire, no asientos ventilados.
+  '(?<!\\b(?:salidas?|toberas?|rejillas?|difusor(?:es)?|aireador(?:es)?) de )\\b(?:ventilacion|climatizacion|refrigeracion) (?:de |en )(?:los |el )?asientos?\\b',
+  '\\bventilated (?:front |rear )?seats?\\b',
+].join('|'));
+const PANORAMIC_ROOF = /\btecho(?: (?:,|solar|corredizo|electrico|de|en|y|con|cristal|vidrio|acristalado|fijo|practicable|deslizante|abatible|doble|gran))*? panoram(?:ico|ica|a)\b|\bpanoramic (?:glass |sliding )*(?:sun)?roof\b/;
+
 /** Equipamiento que menciona un texto libre (descripción o lista de extras). */
 export function detectEquipment(rawText: string): Equipment {
   const text = normalize(rawText);
+  const separated = phrases(rawText);
   const found: Equipment = {};
-  if (affirmed(text, /\bacc\b|(crucero|velocidad) (adaptativ[oa]|activ[oa]|inteligente)|\bdistronic\b|adaptive cruise|pilot assist|travel assist|asistente de distancia activo/)) found.acc = true;
-  if (affirmed(text, /bombas? de calor|heat pump/)) found.heatPump = true;
+  if (affirmed(separated, VENTILATED_SEATS)) found.ventilatedSeats = true;
+  if (affirmed(separated, HEATED_SEATS)) found.heatedSeats = true;
+  if (affirmed(separated, PANORAMIC_ROOF)) found.panoramicRoof = true;
   if (affirmed(text, /camaras? (trasera|de (marcha|vision|aparcamiento|estacionamiento|reversa|360)|para (la )?(ayuda|marcha|vision|aparc)|360|perimetral|posterior)|vision 360|(con|y) (sensor y )?camara\b/)) found.camera = true;
   if (affirmed(text, /sensor(es)?( de| para)?( ayuda( al?| de)?)? (aparcamiento|parking|estacionamiento|proximidad)|\bparktronic\b|park distance|park pilot|\bpdc\b|(distancia|asistencia|ayuda) (de|al) (aparcamiento|estacionamiento)[a-z ]{0,30} con sensor/)) found.sensors = true;
   const soh = rawText.match(/(?:\bSoH\b|(?:salud|estado de salud)(?: de la)? bater[ií]a)[^\d%]{0,25}(\d{2,3})(?:[.,]\d+)?\s?%/i);

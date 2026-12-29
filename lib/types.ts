@@ -36,8 +36,9 @@ export interface Ad {
 
 /** true = el anuncio lo menciona. Si falta, no se sabe: que no lo diga no prueba que no lo tenga. */
 export interface Equipment {
-  acc?: boolean;
-  heatPump?: boolean;
+  ventilatedSeats?: boolean;
+  heatedSeats?: boolean;
+  panoramicRoof?: boolean;
   camera?: boolean;
   sensors?: boolean;
   sohPercent?: number;
