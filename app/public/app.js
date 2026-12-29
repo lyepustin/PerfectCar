@@ -1,0 +1,130 @@
+const base = document.body.dataset.base;
+const api = (path, method = 'GET', body) => fetch(`${base}api/${path}`, {
+  method,
+  headers: body ? { 'content-type': 'application/json' } : undefined,
+  body: body ? JSON.stringify(body) : undefined,
+}).then((response) => {
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response;
+});
+
+const stars = () => document.querySelectorAll('[data-favorite]');
+const setStar = (button, on) => button.setAttribute('aria-pressed', String(on));
+
+document.addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-favorite]');
+  if (!button) return;
+  const on = button.getAttribute('aria-pressed') !== 'true';
+  setStar(button, on);
+  button.disabled = true;
+  try {
+    await api(`favoritos/${button.dataset.favorite}`, on ? 'PUT' : 'DELETE');
+  } catch {
+    setStar(button, !on);
+    alert('No se ha podido guardar el favorito. Comprueba la conexión.');
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// Otra persona de la familia puede haber cambiado los favoritos mientras la app estaba en segundo plano.
+async function refreshStars() {
+  if (!stars().length) return;
+  try {
+    const ids = new Set(await (await api('favoritos')).json());
+    for (const button of stars()) setStar(button, ids.has(Number(button.dataset.favorite)));
+  } catch { /* sin conexión se queda lo que había */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshStars(); });
+window.addEventListener('pageshow', (event) => { if (event.persisted) refreshStars(); });
+
+// Si una foto ya no existe, queda el texto "Sin foto" que hay debajo.
+document.addEventListener('error', (event) => { if (event.target.tagName === 'IMG') event.target.remove(); }, true);
+
+document.querySelector('[data-back]')?.addEventListener('click', (event) => {
+  // Sin "referrer", el historial es la única pista de que se viene de la lista.
+  if (history.length > 1 && sessionStorage.getItem('list')) { event.preventDefault(); history.back(); }
+});
+if (document.querySelector('.cards')) sessionStorage.setItem('list', '1');
+
+const worker = 'serviceWorker' in navigator ? navigator.serviceWorker.register(`${base}sw.js`, { scope: base }).then(() => navigator.serviceWorker.ready) : null;
+worker?.catch(() => {});
+
+function decodeKey(key) {
+  const text = atob(key.replaceAll('-', '+').replaceAll('_', '/') + '='.repeat((4 - (key.length % 4)) % 4));
+  return Uint8Array.from(text, (char) => char.charCodeAt(0));
+}
+
+const panel = document.getElementById('push');
+if (panel) setUpPush(panel);
+
+async function setUpPush() {
+  const find = (id) => document.getElementById(`push-${id}`);
+  const say = (text) => { find('status').textContent = text; };
+  const show = (...visible) => { for (const id of ['install', 'on', 'test', 'off']) find(id).hidden = !visible.includes(id); };
+  const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+  if (isApple && !installed) {
+    say('En iPhone los avisos solo llegan si la app está en la pantalla de inicio:');
+    show('install');
+    return;
+  }
+  if (!worker || !('PushManager' in window)) { say('Este navegador no admite avisos.'); return; }
+
+  const { pushManager } = await worker;
+  const key = decodeKey(panel.dataset.key);
+
+  async function render() {
+    const subscription = await pushManager.getSubscription();
+    if (Notification.permission === 'denied') {
+      say('Los avisos están bloqueados. Actívalos en los ajustes del móvil.');
+      show();
+    } else if (subscription) {
+      say('Los avisos están activados.');
+      show('test', 'off');
+    } else {
+      say('Los avisos no están activados.');
+      show('on');
+    }
+    return subscription;
+  }
+
+  async function subscribe() {
+    const subscription = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    await api('suscripcion', 'POST', subscription.toJSON());
+  }
+
+  const action = (id, work) => find(id).addEventListener('click', async () => {
+    find(id).disabled = true;
+    try { await work(); } catch { say('No se ha podido completar. Inténtalo otra vez.'); } finally { find(id).disabled = false; }
+  });
+
+  action('on', async () => {
+    if (await Notification.requestPermission() === 'granted') await subscribe();
+    await render();
+  });
+  action('off', async () => {
+    const subscription = await pushManager.getSubscription();
+    if (subscription) {
+      await api('suscripcion', 'DELETE', { endpoint: subscription.endpoint });
+      await subscription.unsubscribe();
+    }
+    await render();
+  });
+  action('test', async () => {
+    const { endpoint } = await pushManager.getSubscription();
+    const { sent } = await (await api('suscripcion/prueba', 'POST', { endpoint })).json();
+    say(sent ? 'Prueba enviada. Tiene que llegar en unos segundos.' : 'La prueba no ha salido. Desactiva y vuelve a activar los avisos.');
+  });
+
+  const current = await render();
+  if (!current) return;
+  const used = current.options.applicationServerKey && new Uint8Array(current.options.applicationServerKey);
+  const sameKey = !used || (used.length === key.length && used.every((byte, i) => byte === key[i]));
+  // Repetir el alta cura una suscripción que el servidor haya perdido o que use claves viejas.
+  try {
+    if (sameKey) await api('suscripcion', 'POST', current.toJSON());
+    else { await current.unsubscribe(); await subscribe(); }
+  } catch { await render(); }
+}

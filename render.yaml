@@ -1,0 +1,21 @@
+# Un solo servicio en Render: web, búsqueda diaria y avisos. Pasos en README.md.
+services:
+  - type: web
+    name: perfectcar
+    runtime: node
+    region: frankfurt
+    # El plan gratuito no vale: se duerme y no guarda los datos.
+    plan: 0.5c-512mb
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /salud
+    disk:
+      name: datos
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+      # Render lo pide al crear el servicio. No se escribe nunca en este fichero.
+      - key: ACCESS_CODE
+        sync: false

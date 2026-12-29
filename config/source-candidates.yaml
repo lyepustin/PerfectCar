@@ -1,0 +1,16 @@
+# Portales y concesionarios que el revisor de fuentes prueba por su cuenta.
+# Si uno se puede leer y tiene algún modelo de vehicles.yaml, pasa a sources.yaml.
+# Para proponer una web nueva basta con añadirla aquí.
+
+candidatos:
+  - { id: marcos-automocion, nombre: Marcos Automoción (Alicante y Murcia), url: "https://www.marcosautomocion.es/" }
+  - { id: das-weltauto, nombre: Das WeltAuto (Škoda), url: "https://www.dasweltauto.es/" }
+  - { id: clicars, nombre: Clicars, url: "https://www.clicars.com/coches-segunda-mano-ocasion/electrico" }
+  - { id: carplus, nombre: Carplus, url: "https://www.carplus.es/combustible/electrico-segunda-mano/" }
+  - { id: quadis, nombre: Quadis, url: "https://www.quadis.es/" }
+  - { id: caetano, nombre: Caetano, url: "https://caetano.es/" }
+  - { id: autosmadrid, nombre: Grupo AutosMadrid, url: "https://www.grupoautosmadrid.com/" }
+  - { id: crestanevada-valencia, nombre: Crestanevada Valencia, url: "https://www.crestanevada.es/sitemap-vehiculos-valenciavalencia.xml" }
+  - { id: crestanevada-almeria, nombre: Crestanevada Almería, url: "https://www.crestanevada.es/sitemap-vehiculos-almeria.xml" }
+  - { id: motorflash, nombre: Motorflash, url: "https://www.motorflash.com/coches-de-segunda-mano/" }
+  - { id: canalcar, nombre: Canalcar, url: "https://www.canalcar.es/" }

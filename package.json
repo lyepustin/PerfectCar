@@ -1,0 +1,33 @@
+{
+  "name": "perfectcar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Buscador diario de SUV eléctricos de segunda mano",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "start": "node app/server.ts",
+    "dev": "node --env-file-if-exists=.env --watch app/server.ts",
+    "search": "node --env-file-if-exists=.env worker/cli.ts search",
+    "review": "node --env-file-if-exists=.env worker/cli.ts review",
+    "alarms:test": "node --env-file-if-exists=.env worker/cli.ts test-push",
+    "check-config": "node worker/cli.ts check-config",
+    "new-code": "node worker/cli.ts new-code",
+    "typecheck": "tsc",
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "@hono/node-server": "2.2.0",
+    "hono": "5.0.6",
+    "web-push": "4.0.0",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "7.1.2"
+  }
+}

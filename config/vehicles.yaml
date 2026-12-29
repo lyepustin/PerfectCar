@@ -1,0 +1,66 @@
+# Única lista de lo que se busca. Un anuncio de un modelo que no esté aquí no entra.
+#
+# medidas: ficha del modelo. Se usan cuando el anuncio no trae las suyas y la web
+#          las marca como "dato de ficha".
+# alias:   cómo aparece el modelo en los anuncios (sin importar mayúsculas, acentos ni guiones).
+# solo_electrico: true  -> el modelo solo existe en eléctrico; si el anuncio no dice el combustible, vale.
+#                 false -> hay versiones de gasolina o híbridas; el anuncio debe decir que es eléctrico.
+# variantes_excluidas: versiones del mismo modelo que no valen. Se descartan si el
+#                      anuncio contiene alguna de sus palabras.
+
+modelos:
+  # --- Prioritarios ---
+  - id: mercedes-eqb
+    marca: Mercedes-Benz
+    modelo: EQB
+    prioritario: true
+    alias: [eqb]
+    solo_electrico: true
+    medidas: { altura_cm: 166.7, largo_cm: 468.4, maletero_l: 495 }
+    cola_alta: true
+    variantes_excluidas: []
+
+  - id: audi-q4
+    marca: Audi
+    modelo: Q4 e-tron SUV
+    prioritario: true
+    alias: [q4]
+    solo_electrico: true
+    medidas: { altura_cm: 163.2, largo_cm: 458.8, maletero_l: 520 }
+    cola_alta: true
+    variantes_excluidas:
+      - nombre: Q4 Sportback e-tron
+        palabras: [sportback]
+
+  - id: skoda-enyaq
+    marca: Škoda
+    modelo: Enyaq SUV
+    prioritario: true
+    alias: [enyaq]
+    solo_electrico: true
+    medidas: { altura_cm: 161.6, largo_cm: 464.9, maletero_l: 585 }
+    cola_alta: true
+    variantes_excluidas:
+      - nombre: Enyaq Coupé
+        palabras: [coupe]
+
+  # --- También admitidos ---
+  - id: mercedes-eqc
+    marca: Mercedes-Benz
+    modelo: EQC
+    prioritario: false
+    alias: [eqc]
+    solo_electrico: true
+    medidas: { altura_cm: 162.3, largo_cm: 476.1, maletero_l: 500 }
+    cola_alta: true
+    variantes_excluidas: []
+
+  - id: mg-s6
+    marca: MG
+    modelo: S6 EV
+    prioritario: false
+    alias: [s6, mgs6, mg s6]
+    solo_electrico: true
+    medidas: { altura_cm: 167.2, largo_cm: 470.8, maletero_l: 674 }
+    cola_alta: true
+    variantes_excluidas: []

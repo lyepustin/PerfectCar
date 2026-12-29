@@ -1,0 +1,42 @@
+# Criterios de encaje. La web los muestra, pero solo se cambian aquí.
+
+# Filtros duros: lo que no los pasa no entra en la lista.
+filtros:
+  combustible: electrico
+  ano_minimo: 2023
+  # true -> solo entran anuncios de las provincias de "zona". false -> toda España.
+  solo_zona: true
+
+# Umbrales de los iconos. En color si se cumple; en gris si no, o si falta confirmarlo.
+encaje:
+  altura_mas_de_cm: 161
+  altura_referencia: { modelo: Audi Q5, altura_cm: 166.2 }
+  largo_desde_cm: 455
+  maletero_desde_l: 450
+  precio_contado_hasta_eur: 35000
+
+# El icono de color solo se enciende con estos. No es obligatorio.
+color_claro: [blanco, negro]
+
+# "Cercana" es que el anuncio esté en una de estas provincias. Se mira el código postal
+# y, si no lo trae, la provincia. Si solo da la localidad, tiene que ser una de la lista.
+zona:
+  localidades: [Orihuela Costa, Alicante, Murcia, Elche]
+  provincias: [Alicante, Murcia]
+  prefijos_postales: ["03", "30"]
+
+# Distancia en línea recta desde casa hasta el coche. El icono se enciende hasta "radio_km".
+# Es un punto aproximado de la urbanización, no una dirección.
+casa:
+  nombre: Orihuela Costa
+  latitud: 37.931
+  longitud: -0.735
+  radio_km: 60
+
+equipamiento: [acc, bomba_calor, camara_sensores]
+
+# Qué iconos tienen que estar en color para que un coche "cumpla tus condiciones"
+# en el aviso y en el filtro "Cumplen" de la lista.
+# Opciones: altura, largo, maletero, cola_alta, color, precio, zona, distancia,
+#           acc, bomba_calor, camara_sensores, ano
+cumple_si: [altura, largo, maletero, cola_alta, precio, ano, zona, distancia]
