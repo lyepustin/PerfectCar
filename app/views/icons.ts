@@ -29,6 +29,7 @@ const PATHS: Record<string, string> = {
   modelos: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.010M4 12h.010M4 18h.010"/>',
   preferencias: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   avisos: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15ZM10 20.5a2 2 0 0 0 4 0"/>',
+  alerta: '<path d="M12 4 2.8 19.5h18.4ZM12 10v4.5M12 17v.01"/>',
   buscar: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
   atras: '<path d="M15 5l-7 7 7 7"/>',
   fuera: '<path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/>',
