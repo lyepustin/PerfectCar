@@ -10,13 +10,6 @@ export const CRITERIA = [
 ] as const;
 export type Criterion = (typeof CRITERIA)[number];
 
-/** Licencias de foto admitidas: todas dejan usarla y recortarla si se cita al autor. */
-export const PHOTO_LICENSES = {
-  'CC0 1.0': 'https://creativecommons.org/publicdomain/zero/1.0/',
-  'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/',
-  'CC BY-SA 4.0': 'https://creativecommons.org/licenses/by-sa/4.0/',
-} as const;
-
 const vehicleSchema = z.strictObject({
   id: z.string().regex(/^[a-z0-9-]+$/),
   marca: z.string(),
@@ -33,7 +26,7 @@ const vehicleSchema = z.strictObject({
   variantes_excluidas: z.array(z.strictObject({ nombre: z.string(), palabras: z.array(z.string()).min(1) })),
   foto: z.strictObject({
     autor: z.string().min(1),
-    licencia: z.enum(Object.keys(PHOTO_LICENSES) as (keyof typeof PHOTO_LICENSES)[]),
+    licencia: z.enum(['CC0 1.0', 'CC BY 4.0', 'CC BY-SA 4.0']),
     fuente: z.url({ protocol: /^https$/ }),
     cambios: z.string().min(1).optional(),
   }).optional(),

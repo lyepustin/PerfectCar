@@ -254,18 +254,16 @@ test('al quitar un portal de la configuración, lo guardado se sigue abriendo y 
   assert.equal(own.prepare("SELECT COUNT(*) AS n FROM source_checks WHERE source_id = 'antiguo'").get()!.n, 1);
 });
 
-test('cada modelo con foto la enseña con su crédito, con y sin prefijo; sin foto, la tarjeta no cambia', async () => {
+test('cada modelo con foto la enseña sin el crédito, con y sin prefijo; sin foto, la tarjeta no cambia', async () => {
   const [withPhoto, withoutPhoto] = [config.vehicles[0]!, { ...config.vehicles[1]!, foto: undefined }];
   for (const basePath of ['/perfectcar', '']) {
     const open = async (vehicles: typeof config.vehicles) => (await createWeb({ db, code, push: createPush({ db, dataDir: tempDir(), fingerprint: 'h' }), loadConfig: () => ({ ...config, vehicles }), searchNow: () => 'iniciada', basePath }).request(`/f/${code}/modelos`)).text();
     const cards = (await open([withPhoto, withoutPhoto])).match(/<section class="panel">[\s\S]*?<\/section>/g)!;
     assert.equal(cards.length, 2);
-    assert.match(cards[0]!, new RegExp(`<img src="${basePath}/f/${code}/modelos/${withPhoto.id}.jpg"[^>]*loading="lazy"[\\s\\S]*<h3>`));
-    assert.equal(linkTo(cards[0]!, withPhoto.foto!.autor), withPhoto.foto!.fuente);
-    assert.equal(linkTo(cards[0]!, withPhoto.foto!.licencia), 'https://creativecommons.org/licenses/by-sa/4.0/');
-    assert.match(cards[0]!, /matrícula difuminada/);
+    assert.match(cards[0]!, new RegExp(`<img class="model-photo" src="${basePath}/f/${code}/modelos/${withPhoto.id}.jpg"[^>]*loading="lazy"[\\s\\S]*<h3>`));
+    for (const credit of Object.values(withPhoto.foto!)) assert.ok(!cards[0]!.includes(credit), credit);
     assert.match(cards[1]!, /^<section class="panel">\s*<h3>/);
-    assert.doesNotMatch(cards[1]!, /<img|<figure|undefined/);
+    assert.doesNotMatch(cards[1]!, /<img|undefined/);
   }
 });
 

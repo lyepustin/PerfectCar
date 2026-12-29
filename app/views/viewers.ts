@@ -1,5 +1,5 @@
 import { html } from 'hono/html';
-import { PHOTO_LICENSES, searchClock, type Config, type Vehicle } from '../../lib/config.ts';
+import { searchClock, type Config, type Vehicle } from '../../lib/config.ts';
 import type { Run, SourceCheck } from '../data.ts';
 import { clock, day, euros, measure, plural, safeUrl } from './format.ts';
 import { icon, LABELS } from './icons.ts';
@@ -9,10 +9,7 @@ const DAY_NAMES = { lunes: 'lunes', martes: 'martes', miercoles: 'miércoles', j
 const readOnly = (file: string) => html`<p class="note">Solo lectura. Se cambia en <code>config/${file}</code>.</p>`;
 const joined = (items: string[]) => new Intl.ListFormat('es', { type: 'conjunction' }).format(items);
 
-const vehiclePhoto = ({ id, marca, modelo, foto }: Vehicle, base: string) => (foto ? html`<figure class="model-photo">
-        <img src="${base}modelos/${id}.jpg" alt="${marca} ${modelo}" width="804" height="469" loading="lazy">
-        <figcaption>Foto: <a href="${foto.fuente}" target="_blank" rel="noopener noreferrer">${foto.autor}</a> · <a href="${PHOTO_LICENSES[foto.licencia]}" target="_blank" rel="noopener noreferrer">${foto.licencia}</a>${foto.cambios ? ` · ${foto.cambios}` : ''}</figcaption>
-      </figure>
+const vehiclePhoto = ({ id, marca, modelo, foto }: Vehicle, base: string) => (foto ? html`<img class="model-photo" src="${base}modelos/${id}.jpg" alt="${marca} ${modelo}" width="804" height="469" loading="lazy">
       ` : '');
 
 export function vehiclesPage({ vehicles }: Config, base: string) {

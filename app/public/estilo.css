@@ -117,14 +117,9 @@ code { font-size: .92em; }
 .panel h2 { font-size: 1.0625rem; margin-bottom: 8px; }
 .panel h3 { font-size: 1.125rem; margin-bottom: 8px; }
 .panel .facts { margin-top: 10px; }
-.model-photo { margin: -16px -16px 14px; }
-.model-photo img { display: block; width: 100%; height: auto; aspect-ratio: 12 / 7; object-fit: cover; border-radius: 13px 13px 0 0; background: #dbe3e8; }
-.model-photo figcaption { padding: 6px 16px 0; color: var(--muted); font-size: .75rem; }
-.model-photo a { color: inherit; }
+.model-photo { display: block; width: calc(100% + 32px); max-width: none; height: auto; aspect-ratio: 12 / 7; object-fit: cover; margin: -16px -16px 14px; border-radius: 13px 13px 0 0; background: #dbe3e8; }
 @media (min-width: 700px) {
-  .model-photo { max-width: 400px; margin: 0 0 14px; }
-  .model-photo img { border-radius: 10px; }
-  .model-photo figcaption { padding: 6px 0 0; }
+  .model-photo { width: 400px; margin: 0 0 14px; border-radius: 10px; }
 }
 .panel-pending { background: var(--warn-soft); border-color: #f0dcae; }
 .panel-pending ul { display: grid; gap: 4px; padding-left: 20px; list-style: disc; }

@@ -7,8 +7,9 @@
 #                 false -> hay versiones de gasolina o híbridas; el anuncio debe decir que es eléctrico.
 # variantes_excluidas: versiones del mismo modelo que no valen. Se descartan si el
 #                      anuncio contiene alguna de sus palabras.
-# foto:    opcional. Créditos de app/public/modelos/<id>.jpg (12:7, 804 px de ancho). Sin ella, el modelo sale sin foto.
-#          licencia: CC0 1.0, CC BY 4.0 o CC BY-SA 4.0. cambios: lo que se ha tocado de la original, que hay que decirlo.
+# foto:    opcional. Créditos de app/public/modelos/<id>.jpg (12:7, 804 px de ancho). No se ven en la página: se guardan aquí.
+#          Sin este campo, el modelo sale sin foto.
+#          licencia: CC0 1.0, CC BY 4.0 o CC BY-SA 4.0. cambios: lo que se ha tocado de la original.
 #          Los móviles guardan cada foto una semana, así que un cambio puede tardar eso en verse.
 
 modelos:
