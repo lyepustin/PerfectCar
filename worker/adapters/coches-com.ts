@@ -28,7 +28,8 @@ export function parseList(html: string): ParsedPage {
         year: toInt(item.registration?.year),
         km: item.mileage?.amount ?? null,
         fuel: item.fuel?.name ?? null,
-        priceAdvertised: toInt(item.priceOffer?.amount ?? item.price?.amount),
+        // A veces la oferta es un "1 €" de reclamo y el precio de verdad está en "price".
+        priceAdvertised: [item.priceOffer?.amount, item.price?.amount].map(toInt).find((price) => price !== null && price > 1000) ?? null,
         city: item.showroomList?.[0]?.city ?? null,
         province: item.currentProvince?.name ?? null,
         color: item.color?.name ?? null,
