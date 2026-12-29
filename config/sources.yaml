@@ -1,0 +1,175 @@
+# URLs que recorre la búsqueda diaria. Una entrada por portal o concesionario.
+#
+# activa:    true  -> se busca cada día
+#            false -> no se busca. Con "pendiente", dice qué le falta.
+# alta:      fecha en que se añadió
+# adaptador: qué lector entiende esa página (carpeta worker/adapters)
+# url:       si lleva {modelo}, se repite para cada entrada de "modelos"
+# modelos:   id de vehicles.yaml -> cómo se llama ese modelo en la URL del portal
+#
+# El revisor de fuentes añade aquí (o en el disco del servidor) lo que encuentra.
+
+fuentes:
+  - id: autoscout24
+    nombre: AutoScout24
+    adaptador: autoscout24
+    url: https://www.autoscout24.es/lst/{modelo}?fregfrom=2023&fuel=E&sort=age&desc=1&cy=E
+    activa: true
+    alta: 2026-12-29
+    modelos:
+      mercedes-eqb: mercedes-benz/eqb
+      volvo-xc40: [volvo/xc40, volvo/ex40]
+      audi-q4: audi/q4-e-tron
+      skoda-enyaq: skoda/enyaq
+      ford-explorer: ford/explorer
+      vw-id4: volkswagen/id-4
+      mercedes-eqc: mercedes-benz/eqc
+      mg-s6: mg/s6
+
+  - id: coches-net
+    nombre: Coches.net
+    adaptador: coches-net
+    url: https://www.coches.net/{modelo}/segunda-mano/
+    activa: true
+    alta: 2026-12-29
+    modelos:
+      mercedes-eqb: mercedes-benz/eqb/electrico
+      volvo-xc40: [volvo/xc40/electrico, volvo/ex40]
+      audi-q4: audi/q4_e-tron/electrico
+      skoda-enyaq: skoda/enyaq
+      ford-explorer: ford/explorer_ev/electrico
+      vw-id4: volkswagen/id.4
+      mercedes-eqc: mercedes-benz/eqc
+      mg-s6: mg/mgs6_ev/electrico
+
+  - id: coches-com
+    nombre: Coches.com
+    adaptador: coches-com
+    url: https://www.coches.com/coches-segunda-mano/{modelo}.htm
+    activa: true
+    alta: 2026-12-29
+    modelos:
+      mercedes-eqb: mercedes-eqb
+      volvo-xc40: [volvo-xc40-electricos, volvo-ex40]
+      audi-q4: audi-q4-e-tron
+      skoda-enyaq: skoda-enyaq
+      ford-explorer: ford-explorer-electricos
+      vw-id4: volkswagen-id4
+      mercedes-eqc: mercedes-eqc
+      mg-s6: mg-s6
+
+  - id: autocasion
+    nombre: Autocasion
+    adaptador: jsonld
+    url: https://www.autocasion.com/coches-segunda-mano/{modelo}-ocasion
+    activa: true
+    alta: 2026-12-29
+    modelos:
+      mercedes-eqb: mercedes-benz-eqb
+      volvo-xc40: volvo-xc40
+      audi-q4: audi-q4-e-tron
+      skoda-enyaq: skoda-enyaq
+
+  - id: motor-es
+    nombre: Motor.es
+    adaptador: motor-es
+    url: https://www.motor.es/segunda-mano/{modelo}/?combustible=4
+    activa: true
+    alta: 2026-12-29
+    # Motor.es aún no tiene página para el MG S6.
+    modelos:
+      mercedes-eqb: mercedes/eqb
+      volvo-xc40: [volvo/xc40, volvo/ex40]
+      audi-q4: audi/q4-e-tron
+      skoda-enyaq: skoda/enyaq
+      ford-explorer: ford/explorer
+      vw-id4: volkswagen/id4
+      mercedes-eqc: mercedes/eqc
+
+  - id: autouncle
+    nombre: AutoUncle
+    adaptador: jsonld
+    url: https://www.autouncle.es/es/coches-segunda-mano/{modelo}
+    activa: true
+    alta: 2026-12-29
+    modelos:
+      mercedes-eqb: Mercedes-Benz/EQB
+      volvo-xc40: Volvo/XC40
+      audi-q4: Audi/Q4-e-tron
+      skoda-enyaq: Skoda/Enyaq
+
+  - id: milanuncios
+    nombre: Milanuncios
+    adaptador: jsonld
+    url: https://www.milanuncios.com/{modelo}-de-segunda-mano/
+    activa: true
+    alta: 2026-12-29
+    modelos:
+      mercedes-eqb: mercedes-benz-eqb
+      volvo-xc40: volvo-xc40
+      audi-q4: audi-q4-e-tron
+      skoda-enyaq: skoda-enyaq
+
+  - id: wallapop
+    nombre: Wallapop
+    adaptador: jsonld
+    url: https://api.wallapop.com/api/v3/search?category_id=100&source=search_box&order_by=newest&keywords={modelo}
+    activa: true
+    alta: 2026-12-29
+    modelos:
+      mercedes-eqb: mercedes+eqb
+      volvo-xc40: volvo+xc40+electrico
+      audi-q4: audi+q4
+      skoda-enyaq: skoda+enyaq
+
+  - id: ocasionplus
+    nombre: OcasionPlus
+    adaptador: ocasionplus
+    url: https://www.ocasionplus.com/coches-segunda-mano/electrico
+    activa: true
+    alta: 2026-12-29
+
+  - id: flexicar
+    nombre: Flexicar
+    adaptador: flexicar
+    url: https://www.flexicar.es/{modelo}/segunda-mano/
+    activa: true
+    alta: 2026-12-29
+    # Flexicar solo enseña los 12 primeros anuncios de cada página.
+    modelos:
+      mercedes-eqb: mercedes-benz/eqb
+      volvo-xc40: [volvo/xc40, volvo/xc40/coches-alicante]
+      audi-q4: audi/q4
+      skoda-enyaq: skoda/enyaq
+      ford-explorer: ford/explorer
+      vw-id4: volkswagen/id4
+
+  - id: autohero
+    nombre: Autohero
+    adaptador: sitemap
+    url: https://www.autohero.com/es/sitemap_search.xml
+    activa: true
+    alta: 2026-12-29
+
+  # --- Concesionarios ---
+  - id: hrmotor
+    nombre: HR Motor
+    adaptador: jsonld
+    url: https://www.hrmotor.com/coches-segunda-mano/electrico/
+    paginacion: pagina
+    activa: true
+    alta: 2026-12-29
+
+  - id: crestanevada-alicante
+    nombre: Crestanevada Alicante
+    adaptador: sitemap
+    url: https://www.crestanevada.es/sitemap-vehiculos-alicantealacant.xml
+    activa: true
+    alta: 2026-12-29
+
+  - id: crestanevada-murcia
+    nombre: Crestanevada Murcia
+    adaptador: sitemap
+    url: https://www.crestanevada.es/sitemap-vehiculos-murcia.xml
+    activa: true
+    alta: 2026-12-29

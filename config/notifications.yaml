@@ -1,0 +1,21 @@
+# Avisos en el móvil, como las alarmas del iPhone. Se pueden poner tantos como quieras.
+#
+# activa: true o false
+# hora:   "HH:MM", entre comillas
+# dias:   todos, o una lista: [lunes, martes, miercoles, jueves, viernes, sabado, domingo]
+# si_no_hay_novedades: avisar -> dice que hoy no hay coches nuevos
+#                      saltar -> ese día no suena
+
+zona_horaria: Europe/Madrid
+
+alarmas:
+  - nombre: Aviso de la mañana
+    activa: true
+    hora: "08:30"
+    dias: todos
+    si_no_hay_novedades: avisar
+
+# La búsqueda diaria sale estos minutos antes de la primera alarma activa (08:30 -> 08:00).
+# Sin alarmas activas, sale a las 08:00.
+busqueda:
+  minutos_antes_de_la_primera_alarma: 30

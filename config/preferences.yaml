@@ -1,0 +1,31 @@
+# Criterios de encaje. La web los muestra, pero solo se cambian aquí.
+
+# Filtros duros: lo que no los pasa no entra en la lista.
+filtros:
+  combustible: electrico
+  ano_minimo: 2023
+
+# Umbrales de los iconos. En color si se cumple; en gris si no, o si falta confirmarlo.
+encaje:
+  altura_mas_de_cm: 161
+  altura_referencia: { modelo: Audi Q5, altura_cm: 166.2 }
+  largo_desde_cm: 455
+  maletero_desde_l: 450
+  precio_contado_hasta_eur: 35000
+
+# No es obligatorio: solo enciende el icono.
+color_claro: [blanco, plata, beige]
+
+# Una zona es "cercana" si el anuncio está en una de estas localidades o provincias.
+zona:
+  localidades: [Orihuela Costa, Alicante, Murcia, Elche]
+  provincias: [Alicante, Murcia]
+  prefijos_postales: ["03", "30"]
+
+equipamiento: [acc, bomba_calor, camara_sensores]
+
+# Qué iconos tienen que estar en color para que un coche "cumpla tus condiciones"
+# en el aviso y en el filtro "Cumplen" de la lista.
+# Opciones: altura, largo, maletero, cola_alta, color, precio, zona, acc,
+#           bomba_calor, camara_sensores, ano
+cumple_si: [altura, largo, maletero, cola_alta, precio, ano]
