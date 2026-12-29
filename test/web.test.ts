@@ -188,11 +188,39 @@ test('el aviso de lista incompleta va antes del título, y el botón de buscar d
 
     await search(true);
     const body = await open('');
-    assert.match(body, new RegExp(`<main>\\s*<a class="banner" href="${basePath}/f/${code}/informe">[\\s\\S]*Lista incompleta[\\s\\S]*1 portal no se pudo leer entero[\\s\\S]*<h1>`));
+    assert.match(body, new RegExp(`<main>\\s*<a class="banner" href="${basePath}/f/${code}/informe">Lista incompleta: 1 portal sin leer</a>[\\s\\S]*<h1>`));
     assert.match(body.match(/<header[\s\S]*?<\/header>/)![0], /<h1>Coches<\/h1>[\s\S]*id="search-start"/);
     assert.doesNotMatch(await open('favoritos'), /class="banner"|id="search-start"/);
 
     await search(false);
     assert.doesNotMatch(await open(''), /class="banner"/);
   }
+});
+
+test('los filtros y el orden empiezan plegados, con un resumen de lo elegido', async () => {
+  for (const prefix of ['/perfectcar', '']) {
+    const open = await webWith({ uno: [ad(), ad({ externalId: 'b', km: 60_000 })] }, prefix);
+    for (const [path, summary] of [
+      ['', 'Filtrar y ordenar Todos · Más reciente'],
+      ['?ver=nuevos&orden=precio', 'Filtrar y ordenar Nuevos · Precio'],
+      ['?ver=cerca&orden=preferencias', 'Filtrar y ordenar Cerca · Más preferencias'],
+    ] as const) {
+      const body = await open(path);
+      const control = body.match(/<details class="filters">[\s\S]*?<\/details>/)![0];
+      assert.equal(control.match(/<summary>([\s\S]*?)<\/summary>/)![1]!.replace(/<[^>]*>/g, '').trim(), summary);
+      assert.match(control, /aria-label="Filtros"[\s\S]*aria-label="Ordenar"/);
+      assert.doesNotMatch(body.replace(control, ''), /class="(chips|sorts)"/);
+    }
+    assert.doesNotMatch(await open('favoritos'), /<details/);
+  }
+});
+
+test('en favoritos el botón plegado es solo para ordenar', async () => {
+  const own = openDb(':memory:');
+  await runSearch(own, config, { http: noHttp, adapters: { uno: fakeAdapter(() => ({ ads: [ad(), ad({ externalId: 'b', km: 60_000 })] })) } });
+  const app = createWeb({ db: own, code, push: createPush({ db: own, dataDir: tempDir(), fingerprint: 'h' }), loadConfig: () => config, searchNow: () => 'iniciada' });
+  for (const id of [1, 2]) await app.request(`/f/${code}/api/favoritos/${id}`, { method: 'PUT' });
+  const body = await (await app.request(`/f/${code}/favoritos?orden=precio`)).text();
+  assert.match(body, /<summary>[\s\S]*>Ordenar<[\s\S]*>Precio<[\s\S]*<\/summary>/);
+  assert.doesNotMatch(body, /class="chips"/);
 });
