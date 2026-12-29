@@ -2,6 +2,8 @@
 #
 # medidas: ficha del modelo. Se usan cuando el anuncio no trae las suyas y la web
 #          las marca como "dato de ficha".
+# manda_ficha: opcional. Medidas (altura_cm, maletero_l) en las que vale siempre la ficha, aunque el
+#          anuncio traiga otra. Solo para modelos en los que un portal da una cifra que no es la buena.
 # alias:   cómo aparece el modelo en los anuncios (sin importar mayúsculas, acentos ni guiones).
 # solo_electrico: true  -> el modelo solo existe en eléctrico; si el anuncio no dice el combustible, vale.
 #                 false -> hay versiones de gasolina o híbridas; el anuncio debe decir que es eléctrico.
@@ -92,4 +94,79 @@ modelos:
       autor: S5A-0043
       licencia: CC BY 4.0
       fuente: https://commons.wikimedia.org/wiki/File:(SGP-Singapore)_Showcar_MGS6_EV_No-plate_2026-01-09.jpg
+      cambios: recortada
+
+  # El techo cae algo por detrás; cola_alta va en true porque se ha aceptado así.
+  # Los 854 l son los de Tesla, hasta el techo y con el hueco bajo el suelo: no se comparan con los demás.
+  - id: tesla-model-y
+    marca: Tesla
+    modelo: Model Y
+    prioritario: false
+    alias: [model y]
+    solo_electrico: true
+    medidas: { altura_cm: 162.4, largo_cm: 475.1, maletero_l: 854 }
+    manda_ficha: [altura_cm] # Coches.com da 160,0 cm
+    cola_alta: true
+    variantes_excluidas: []
+    foto:
+      autor: Ethan Llamas
+      licencia: CC BY-SA 4.0
+      fuente: https://commons.wikimedia.org/wiki/File:2024_Tesla_Model_Y_Long_Range,_front_left,_07-28-2024.jpg
+      cambios: recortada
+
+  # Medidas del eléctrico de tracción delantera. El 4x4 tiene 485 l de maletero.
+  - id: opel-grandland
+    marca: Opel
+    modelo: Grandland Electric
+    prioritario: false
+    alias: [grandland]
+    solo_electrico: false
+    medidas: { altura_cm: 166.7, largo_cm: 465, maletero_l: 550 }
+    cola_alta: true
+    variantes_excluidas:
+      - nombre: Grandland híbrido
+        palabras: [hybrid, hybrid4, hibrido, phev, mhev]
+    foto:
+      autor: Matti Blume
+      licencia: CC BY-SA 4.0
+      fuente: https://commons.wikimedia.org/wiki/File:Auto_2026,_Zurich_(20261105-P1110039).jpg
+      cambios: recortada y con la cara de una persona difuminada
+
+  # Solo el eléctrico puro: el REEV lleva motor de gasolina y muchos portales lo dan por eléctrico.
+  # 485 l es la cifra oficial en España; hasta la bandeja son 435.
+  - id: leapmotor-c10
+    marca: Leapmotor
+    modelo: C10
+    prioritario: false
+    alias: [c10]
+    solo_electrico: false
+    medidas: { altura_cm: 168, largo_cm: 473.9, maletero_l: 485 }
+    manda_ficha: [maletero_l] # Coches.com da los 435 l hasta la bandeja
+    cola_alta: true
+    variantes_excluidas:
+      - nombre: C10 REEV
+        palabras: [reev, erev, range extender, autonomia extendida, 28.4 kwh, 28.4kwh]
+    foto:
+      autor: Alexander Migl
+      licencia: CC BY-SA 4.0
+      fuente: https://commons.wikimedia.org/wiki/File:Leapmotor_C10_EV_DSC_9326.jpg
+      cambios: recortada
+
+  # La cola cae como la de un coupé; cola_alta va en true porque se ha aceptado así.
+  # Medidas del 4x2. El 4x4 (e-4ORCE, y todos los Nismo) tiene 415 l de maletero.
+  - id: nissan-ariya
+    marca: Nissan
+    modelo: Ariya
+    prioritario: false
+    alias: [ariya]
+    solo_electrico: true
+    medidas: { altura_cm: 166, largo_cm: 459.5, maletero_l: 468 }
+    cola_alta: true
+    variantes_excluidas:
+      - nombre: Ariya 4x4 (e-4ORCE)
+        palabras: [e-4orce, 4orce, 4x4, 4wd, awd, nismo]
+    foto:
+      autor: Mr.choppers
+      licencia: CC BY-SA 4.0
+      fuente: https://commons.wikimedia.org/wiki/File:2022_Nissan_Ariya_Advance_2WD_in_White_Pearl,_front_left.jpg
       cambios: recortada

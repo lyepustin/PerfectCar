@@ -27,7 +27,8 @@ export function matchAd(ad: Ad, vehicles: Vehicle[], preferences: Preferences): 
 
   const fuel = normalize(ad.fuel ?? '');
   const isElectric = /electri|\bbev\b/.test(fuel) && !/hibrid|hybrid|enchufable|gasolina/.test(fuel);
-  if (fuel ? !isElectric : !vehicle.solo_electrico) return { rejected: 'no es eléctrico' };
+  // Hay anuncios de REEV con "BEV" en el título y "eléctrico" como combustible; solo la descripción lo aclara.
+  if (ad.equipment?.rangeExtender || (fuel ? !isElectric : !vehicle.solo_electrico)) return { rejected: 'no es eléctrico' };
 
   if (ad.year && ad.year < preferences.filtros.ano_minimo) return { rejected: `anterior a ${preferences.filtros.ano_minimo}` };
   const nearby = isNearby({ city: ad.city ?? null, province: ad.province ?? null, postalCode: ad.postalCode ?? null }, preferences.zona);

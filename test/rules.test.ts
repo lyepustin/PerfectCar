@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Ad } from '../lib/types.ts';
 import { computeFit, distanceFromHome, meetsConditions, type FitInput } from '../worker/fit.ts';
+import { detectEquipment } from '../worker/extract.ts';
 import { matchAd } from '../worker/match.ts';
 import { carTitle, placeName, tidyAd } from '../worker/tidy.ts';
 import { ad, testConfig } from './helpers.ts';
@@ -31,6 +32,43 @@ test('solo entran los modelos de vehicles.yaml y sus variantes buenas', () => {
   assert.equal(outcome({ fuel: 'Híbrido enchufable' }), 'no es eléctrico');
 });
 
+test('del Tesla entra el Model Y, y del Grandland solo el eléctrico', () => {
+  assert.equal(outcome({ make: 'Tesla', model: 'Model Y', title: 'TESLA Model Y Tracción Trasera RWD', fuel: null }), 'tesla-model-y');
+  assert.equal(outcome({ make: 'Tesla', model: 'Model Y', title: 'Tesla Model Y', year: 2022 }), 'anterior a 2023');
+  assert.equal(outcome({ make: 'Tesla', model: 'Model 3', title: 'Tesla Model 3' }), 'otro modelo');
+  const grandland = (title: string, fuel: string | null) => outcome({ make: 'Opel', model: 'Grandland', title: `Opel Grandland ${title}`, fuel });
+  assert.equal(grandland('Electric 73kWh GS', 'Eléctrico'), 'opel-grandland');
+  assert.equal(grandland('1.2T GS', 'Gasolina'), 'no es eléctrico');
+  assert.equal(grandland('GS', 'Híbrido Enchufable Gasolina'), 'no es eléctrico');
+  assert.equal(grandland('GS', null), 'no es eléctrico');
+  // Aunque el anuncio diga "eléctrico", el nombre delata al híbrido.
+  assert.equal(grandland('1.6 Turbo Hybrid4', 'Eléctrico'), 'variante excluida');
+});
+
+test('del Leapmotor C10 solo entra el BEV, aunque el portal llame eléctrico al REEV', () => {
+  const c10 = (title: string, over: Partial<Ad> = {}) => outcome({ make: 'Leapmotor', model: 'C10', title: `Leapmotor C10 ${title}`, ...over });
+  assert.equal(c10('BEV 69.9kWh Auto Style'), 'leapmotor-c10');
+  assert.equal(c10('Design Pro Max 430kW AWD'), 'leapmotor-c10');
+  for (const title of ['DESIGN REEV Design', 'REEV 1.5 28.8KWH DESIGN', 'Design 160kW Autonomía extendida', 'Design 28.4 kWh Auto']) assert.equal(c10(title), 'variante excluida', title);
+  assert.equal(c10('Design 160kW', { version: 'B11 LEAPMOTOR 1.5 EREV 18.8KWH DESIGN 218 5P' }), 'variante excluida');
+  assert.equal(c10('BEV 69.9kWh Auto Design', { equipment: detectEquipment('LEAPMOTOR C10 REEV Design') }), 'no es eléctrico');
+  assert.equal(c10('Design', { fuel: 'Electro/Gasolina' }), 'no es eléctrico');
+  assert.equal(c10('Design', { fuel: null }), 'no es eléctrico');
+});
+
+test('del Nissan Ariya entra el 4x2 y no el 4x4, que no llega de maletero', () => {
+  const ariya = (title: string) => outcome({ make: 'Nissan', model: 'Ariya', title: `Nissan Ariya ${title}` });
+  for (const title of ['Advance 63 kWh 4x2', '5p 87 kWh 4x2 Evolve CAR. 22kW', 'BEV 91KWH EVOLVE 22KW CHAR']) assert.equal(ariya(title), 'nissan-ariya', title);
+  for (const title of ['5p 87kWh Perf e-4ORCE Evolve+', 'Advance 87 kWh 4x4', 'NISMO 320kW 87 kWh']) assert.equal(ariya(title), 'variante excluida', title);
+});
+
+test('las medidas de ficha de cada modelo cumplen los mínimos', () => {
+  for (const vehicle of vehicles) {
+    const { altura, largo, maletero, cola_alta } = computeFit(input(), vehicle, preferences);
+    assert.deepEqual([altura.state, largo.state, maletero.state, cola_alta.state], ['si', 'si', 'si', 'si'], vehicle.id);
+  }
+});
+
 test('fuera de Alicante y Murcia no entra nada', () => {
   assert.equal(outcome({ city: 'Benidorm', province: 'Alicante' }), 'mercedes-eqb');
   assert.equal(outcome({ city: null, province: null, postalCode: '30110' }), 'mercedes-eqb');
@@ -54,6 +92,18 @@ test('las medidas del anuncio mandan salvo que sean absurdas', () => {
   assert.equal(fit({ lengthCm: 46.8 }).largo.origin, 'ficha');
   const unknown = { ...eqb, medidas: { ...eqb.medidas, maletero_l: null } };
   assert.deepEqual(computeFit(input(), unknown, preferences).maletero, { state: 'por_confirmar', value: 'por confirmar' });
+});
+
+test('la altura del Model Y y el maletero del C10 salen siempre de la ficha, y nada más', () => {
+  assert.deepEqual(vehicles.filter((v) => v.manda_ficha).map((v) => [v.id, v.manda_ficha]), [['tesla-model-y', ['altura_cm']], ['leapmotor-c10', ['maletero_l']]]);
+  const wrong = { heightCm: 160, lengthCm: 450, trunkL: 435 };
+  const measures = (id: string, over: Partial<FitInput>) => {
+    const { altura, largo, maletero } = computeFit(input(over), vehicles.find((v) => v.id === id)!, preferences);
+    return [altura, largo, maletero].map((item) => `${item.value} ${item.origin} ${item.state}`);
+  };
+  assert.deepEqual(measures('tesla-model-y', { ...wrong, trunkL: 800 }), ['162,4 cm ficha si', '450,0 cm anuncio no', '800 l anuncio si']);
+  assert.deepEqual(measures('leapmotor-c10', wrong), ['160,0 cm anuncio no', '450,0 cm anuncio no', '485 l ficha si']);
+  assert.deepEqual(measures('nissan-ariya', wrong), ['160,0 cm anuncio no', '450,0 cm anuncio no', '435 l anuncio no']);
 });
 
 test('un precio que no se sabe si es al contado no enciende el icono', () => {

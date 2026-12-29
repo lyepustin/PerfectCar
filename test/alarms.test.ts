@@ -49,6 +49,19 @@ test('busca a las 8:00, avisa a las 8:30 una sola vez y sin el enlace secreto', 
   assert.equal(JSON.parse(sent[0]!).path, '');
 });
 
+test('un Model Y y un C10 con las medidas de Coches.com cumplen y cuentan para el aviso', async () => {
+  const { db, sent, stock, at } = setup();
+  await at('2026-12-28T12:00:00Z');
+  stock.push(
+    ad({ externalId: 'y', make: 'Tesla', model: 'Model Y', title: 'Tesla Model Y', heightCm: 160, lengthCm: 475.1 }),
+    ad({ externalId: 'c10', make: 'Leapmotor', model: 'C10', title: 'Leapmotor C10 BEV', heightCm: 168, lengthCm: 473.9, trunkL: 435 }),
+  );
+  await at('2026-12-29T07:00:00Z');
+  await at('2026-12-29T07:30:00Z');
+  assert.deepEqual(bodies(sent), ['He encontrado 2 vehículos nuevos que cumplen tus condiciones.']);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM listings WHERE meets = 1 AND model_id IN ('tesla-model-y', 'leapmotor-c10')").get()!.n, 2);
+});
+
 test('sin novedades, suena o calla según la config', async () => {
   for (const [choice, expected] of [['saltar', 0], ['avisar', 1]] as const) {
     const { sent, at } = setup({ si_no_hay_novedades: choice });

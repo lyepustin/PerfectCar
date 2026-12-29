@@ -42,6 +42,8 @@ export interface Equipment {
   camera?: boolean;
   sensors?: boolean;
   sohPercent?: number;
+  /** Lleva un motor de gasolina que recarga la batería (REEV): no es un eléctrico puro. */
+  rangeExtender?: boolean;
 }
 
 export type FitState = 'si' | 'no' | 'por_confirmar';

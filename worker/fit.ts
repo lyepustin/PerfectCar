@@ -68,11 +68,12 @@ export function computeFit(input: FitInput, vehicle: Vehicle, preferences: Prefe
   const distance = distanceFromHome(input, preferences);
   const color = normalize(input.color ?? '');
   const { camera, sensors } = input.equipment;
+  const sheetWins = (key: 'altura_cm' | 'maletero_l') => vehicle.manda_ficha?.includes(key) && vehicle.medidas[key] !== null;
 
   return {
-    altura: measure(input.heightCm, vehicle.medidas.altura_cm, (v) => v > limits.altura_mas_de_cm, (v) => `${decimal(v)} cm`),
+    altura: measure(sheetWins('altura_cm') ? null : input.heightCm, vehicle.medidas.altura_cm, (v) => v > limits.altura_mas_de_cm, (v) => `${decimal(v)} cm`),
     largo: measure(input.lengthCm, vehicle.medidas.largo_cm, (v) => v >= limits.largo_desde_cm, (v) => `${decimal(v)} cm`),
-    maletero: measure(input.trunkL, vehicle.medidas.maletero_l, (v) => v >= limits.maletero_desde_l, (v) => `${Math.round(v)} l`),
+    maletero: measure(sheetWins('maletero_l') ? null : input.trunkL, vehicle.medidas.maletero_l, (v) => v >= limits.maletero_desde_l, (v) => `${Math.round(v)} l`),
     cola_alta: vehicle.cola_alta === null
       ? { state: 'por_confirmar', value: UNKNOWN }
       : { state: state(vehicle.cola_alta), value: vehicle.cola_alta ? 'sí' : 'no', origin: 'ficha' },

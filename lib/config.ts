@@ -22,6 +22,7 @@ const vehicleSchema = z.strictObject({
     largo_cm: z.number().nullable(),
     maletero_l: z.number().nullable(),
   }),
+  manda_ficha: z.array(z.enum(['altura_cm', 'maletero_l'])).min(1).optional(),
   cola_alta: z.boolean().nullable(),
   variantes_excluidas: z.array(z.strictObject({ nombre: z.string(), palabras: z.array(z.string()).min(1) })),
   foto: z.strictObject({

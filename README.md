@@ -54,13 +54,13 @@ Comprobado el 29/12/2026 desde un servidor en la nube; puede variar según desde
 
 | Estado | Portales |
 | --- | --- |
-| Con coches que entraron en la lista | AutoScout24, Coches.net, Coches.com, Motor.es, Mercedes-Benz Certified |
-| Se leen, sin coches que entren ese día | OcasionPlus, Flexicar, Autohero, Crestanevada Alicante y Murcia, Carplus (la añade el revisor) |
+| Con coches que entraron en la lista | AutoScout24, Coches.net, Coches.com, Motor.es, OcasionPlus, Flexicar, Mercedes-Benz Certified |
+| Se leen, sin coches que entren ese día | Autohero, Crestanevada Alicante y Murcia, Carplus (la añade el revisor) |
 | Inactivos, no se buscan | Autocasion, AutoUncle, Milanuncios y Audi (bloquean la lectura automática), HR Motor (su `robots.txt` no lo permite) |
 
 La app se identifica, respeta `robots.txt`, va despacio y no intenta saltarse los bloqueos. Un portal que falla no afecta a los demás.
 
-Coches.net se lee con 25 segundos entre páginas, porque corta si se le piden seguidas. Solo eso tarda unos 4 minutos.
+Coches.net se lee con 25 segundos entre páginas, porque corta si se le piden seguidas. Solo eso tarda unos 8 minutos.
 
 ## Publicar en Render
 

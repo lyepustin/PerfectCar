@@ -26,6 +26,10 @@ fuentes:
       skoda-enyaq: skoda/enyaq
       mercedes-eqc: mercedes-benz/eqc
       mg-s6: mg/s6
+      tesla-model-y: tesla/model-y
+      opel-grandland: opel/grandland
+      leapmotor-c10: leapmotor/c10
+      nissan-ariya: nissan/ariya
 
   - id: coches-net
     nombre: Coches.net
@@ -42,6 +46,10 @@ fuentes:
       skoda-enyaq: skoda/enyaq
       mercedes-eqc: mercedes-benz/eqc
       mg-s6: mg/mgs6_ev
+      tesla-model-y: tesla/model_y
+      opel-grandland: opel/grandland
+      leapmotor-c10: leapmotor/c10
+      nissan-ariya: nissan/ariya
 
   - id: coches-com
     nombre: Coches.com
@@ -56,6 +64,10 @@ fuentes:
       skoda-enyaq: skoda-enyaq
       mercedes-eqc: mercedes-eqc
       mg-s6: mg-s6
+      tesla-model-y: tesla-model-y
+      opel-grandland: opel-grandland
+      leapmotor-c10: leapmotor-c10
+      nissan-ariya: nissan-ariya
 
   - id: autocasion
     nombre: Autocasion
@@ -82,6 +94,10 @@ fuentes:
       audi-q4: audi/q4-e-tron
       skoda-enyaq: skoda/enyaq
       mercedes-eqc: mercedes/eqc
+      tesla-model-y: tesla/model-y
+      opel-grandland: opel/grandland
+      leapmotor-c10: leapmotor/c10
+      nissan-ariya: nissan/ariya
 
   - id: autouncle
     nombre: AutoUncle
@@ -120,11 +136,15 @@ fuentes:
     url: https://www.flexicar.es/{modelo}/segunda-mano/
     activa: true
     alta: 2026-12-29
-    # Flexicar solo enseña los 12 primeros anuncios de cada página.
+    # Flexicar solo enseña los 12 primeros anuncios de cada página, y si hay más la lista sale como incompleta.
+    # El Model Y pasa de 12, así que se lee por provincia. Del Grandland eléctrico no hay página que baje de 12,
+    # y del Leapmotor C10 no hay ninguna.
     modelos:
       mercedes-eqb: mercedes-benz/eqb
       audi-q4: audi/q4
       skoda-enyaq: skoda/enyaq
+      tesla-model-y: [tesla/model-y/coches-alicante, tesla/model-y/coches-murcia]
+      nissan-ariya: nissan/ariya
 
   - id: autohero
     nombre: Autohero
