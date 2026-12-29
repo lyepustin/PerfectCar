@@ -1,0 +1,42 @@
+import { serve } from '@hono/node-server';
+import { accessFingerprint, requireAccessCode } from '../lib/access.ts';
+import { DATA_DIR, loadConfig } from '../lib/config.ts';
+import { openDb, transaction } from '../lib/db.ts';
+import { createPush } from '../worker/push.ts';
+import { reviewSources } from '../worker/review-sources.ts';
+import { createScheduler } from '../worker/scheduler.ts';
+import { refreshAll } from '../worker/store.ts';
+import { runSearch } from '../worker/search.ts';
+import { createWeb } from './web.ts';
+
+const code = requireAccessCode();
+const config = loadConfig();
+const db = openDb(DATA_DIR);
+// Un cambio en config/ se nota al desplegar, sin esperar a la búsqueda del día siguiente.
+transaction(db, () => refreshAll(db, config, new Date().toISOString()));
+const log = (message: string) => console.log(message);
+const publicUrl = process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL;
+const push = createPush({ db, dataDir: DATA_DIR, fingerprint: accessFingerprint(code), publicUrl });
+
+const server = serve({ fetch: createWeb({ db, code, push, loadConfig: () => loadConfig() }).fetch, port: Number(process.env.PORT) || 3000 }, ({ port }) => {
+  log(`PerfectCar escucha en el puerto ${port}. Se abre en /f/<ACCESS_CODE>/`);
+});
+
+let timer: NodeJS.Timeout | undefined;
+if (process.env.SCHEDULER !== 'off') {
+  timer = createScheduler({
+    db, push, log,
+    loadConfig: () => loadConfig(),
+    search: (config) => runSearch(db, config, { log }),
+    review: (config) => reviewSources(db, config, { log }),
+  }).start();
+}
+
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    clearInterval(timer);
+    server.close();
+    db.close();
+    process.exit(0);
+  });
+}

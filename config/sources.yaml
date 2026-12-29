@@ -4,57 +4,55 @@
 #            false -> no se busca. Con "pendiente", dice qué le falta.
 # alta:      fecha en que se añadió
 # adaptador: qué lector entiende esa página (carpeta worker/adapters)
-# url:       si lleva {modelo}, se repite para cada entrada de "modelos"
+# url:       si lleva {modelo}, se repite para cada entrada de "modelos";
+#            si lleva {provincia}, para cada entrada de "provincias"
 # modelos:   id de vehicles.yaml -> cómo se llama ese modelo en la URL del portal
+# pausa_segundos: espera entre página y página (por defecto, 1,5)
 #
 # El revisor de fuentes añade aquí (o en el disco del servidor) lo que encuentra.
 
 fuentes:
+  # AutoScout24 busca en 150 km alrededor de Orihuela; lo de fuera de la zona se descarta después.
   - id: autoscout24
     nombre: AutoScout24
     adaptador: autoscout24
-    url: https://www.autoscout24.es/lst/{modelo}?fregfrom=2023&fuel=E&sort=age&desc=1&cy=E
+    url: https://www.autoscout24.es/lst/{modelo}?fregfrom=2023&fuel=E&sort=age&desc=1&cy=E&zip=03300&zipr=150
     activa: true
     alta: 2026-12-29
     modelos:
       mercedes-eqb: mercedes-benz/eqb
-      volvo-xc40: [volvo/xc40, volvo/ex40]
       audi-q4: audi/q4-e-tron
       skoda-enyaq: skoda/enyaq
-      ford-explorer: ford/explorer
-      vw-id4: volkswagen/id-4
       mercedes-eqc: mercedes-benz/eqc
       mg-s6: mg/s6
 
   - id: coches-net
     nombre: Coches.net
     adaptador: coches-net
-    url: https://www.coches.net/{modelo}/segunda-mano/
+    url: https://www.coches.net/{modelo}/segunda-mano/{provincia}/
+    provincias: [alicante, murcia]
+    # Si se le piden páginas seguidas, toma al buscador por un robot y corta.
+    pausa_segundos: 8
     activa: true
     alta: 2026-12-29
     modelos:
-      mercedes-eqb: mercedes-benz/eqb/electrico
-      volvo-xc40: [volvo/xc40/electrico, volvo/ex40]
-      audi-q4: audi/q4_e-tron/electrico
+      mercedes-eqb: mercedes-benz/eqb
+      audi-q4: audi/q4_e-tron
       skoda-enyaq: skoda/enyaq
-      ford-explorer: ford/explorer_ev/electrico
-      vw-id4: volkswagen/id.4
       mercedes-eqc: mercedes-benz/eqc
-      mg-s6: mg/mgs6_ev/electrico
+      mg-s6: mg/mgs6_ev
 
   - id: coches-com
     nombre: Coches.com
     adaptador: coches-com
-    url: https://www.coches.com/coches-segunda-mano/{modelo}.htm
+    url: https://www.coches.com/coches-segunda-mano/{modelo}-en-{provincia}.htm
+    provincias: [alicante, murcia]
     activa: true
     alta: 2026-12-29
     modelos:
       mercedes-eqb: mercedes-eqb
-      volvo-xc40: [volvo-xc40-electricos, volvo-ex40]
       audi-q4: audi-q4-e-tron
       skoda-enyaq: skoda-enyaq
-      ford-explorer: ford-explorer-electricos
-      vw-id4: volkswagen-id4
       mercedes-eqc: mercedes-eqc
       mg-s6: mg-s6
 
@@ -66,24 +64,21 @@ fuentes:
     alta: 2026-12-29
     modelos:
       mercedes-eqb: mercedes-benz-eqb
-      volvo-xc40: volvo-xc40
       audi-q4: audi-q4-e-tron
       skoda-enyaq: skoda-enyaq
 
   - id: motor-es
     nombre: Motor.es
     adaptador: motor-es
-    url: https://www.motor.es/segunda-mano/{modelo}/?combustible=4
+    url: https://www.motor.es/segunda-mano/{modelo}/{provincia}/?combustible=4
+    provincias: [alicante, murcia]
     activa: true
     alta: 2026-12-29
     # Motor.es aún no tiene página para el MG S6.
     modelos:
       mercedes-eqb: mercedes/eqb
-      volvo-xc40: [volvo/xc40, volvo/ex40]
       audi-q4: audi/q4-e-tron
       skoda-enyaq: skoda/enyaq
-      ford-explorer: ford/explorer
-      vw-id4: volkswagen/id4
       mercedes-eqc: mercedes/eqc
 
   - id: autouncle
@@ -94,7 +89,6 @@ fuentes:
     alta: 2026-12-29
     modelos:
       mercedes-eqb: Mercedes-Benz/EQB
-      volvo-xc40: Volvo/XC40
       audi-q4: Audi/Q4-e-tron
       skoda-enyaq: Skoda/Enyaq
 
@@ -106,7 +100,6 @@ fuentes:
     alta: 2026-12-29
     modelos:
       mercedes-eqb: mercedes-benz-eqb
-      volvo-xc40: volvo-xc40
       audi-q4: audi-q4-e-tron
       skoda-enyaq: skoda-enyaq
 
@@ -118,7 +111,6 @@ fuentes:
     alta: 2026-12-29
     modelos:
       mercedes-eqb: mercedes+eqb
-      volvo-xc40: volvo+xc40+electrico
       audi-q4: audi+q4
       skoda-enyaq: skoda+enyaq
 
@@ -138,11 +130,8 @@ fuentes:
     # Flexicar solo enseña los 12 primeros anuncios de cada página.
     modelos:
       mercedes-eqb: mercedes-benz/eqb
-      volvo-xc40: [volvo/xc40, volvo/xc40/coches-alicante]
       audi-q4: audi/q4
       skoda-enyaq: skoda/enyaq
-      ford-explorer: ford/explorer
-      vw-id4: volkswagen/id4
 
   - id: autohero
     nombre: Autohero
@@ -151,14 +140,32 @@ fuentes:
     activa: true
     alta: 2026-12-29
 
-  # --- Concesionarios ---
+  # --- Marcas y concesionarios ---
+  # "seller" son los concesionarios oficiales de la zona: Alicante (24), Elche (50),
+  # Cocentaina (49), Espinardo (46) y Murcia (124).
+  - id: mercedes-certified
+    nombre: Mercedes-Benz Certified
+    adaptador: mercedes
+    url: https://ocasion.mercedes-benz.es/vehicles?geozip=0&modtyp=eqb250,eqb300,eqb350,eqc400&seller=24,46,49,50,124
+    activa: true
+    alta: 2026-12-29
+
+  - id: audi-ocasion
+    nombre: Audi, stock de ocasión
+    adaptador: null
+    url: https://www.audi.es/es/buscador-de-stock-de-ocasion/
+    activa: false
+    alta: 2026-12-29
+    pendiente: bloquea la lectura automática (HTTP 403), incluso de su robots.txt
+
   - id: hrmotor
     nombre: HR Motor
     adaptador: jsonld
     url: https://www.hrmotor.com/coches-segunda-mano/electrico/
     paginacion: pagina
-    activa: true
+    activa: false
     alta: 2026-12-29
+    pendiente: su robots.txt solo permite leer la web a buscadores concretos
 
   - id: crestanevada-alicante
     nombre: Crestanevada Alicante

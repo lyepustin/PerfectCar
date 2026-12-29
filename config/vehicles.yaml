@@ -20,20 +20,6 @@ modelos:
     cola_alta: true
     variantes_excluidas: []
 
-  - id: volvo-xc40
-    marca: Volvo
-    modelo: XC40 Recharge / EX40
-    prioritario: true
-    alias: [xc40, ex40]
-    solo_electrico: false
-    medidas: { altura_cm: 164.7, largo_cm: 444.0, maletero_l: 419 }
-    cola_alta: true
-    variantes_excluidas:
-      - nombre: XC40 híbrido enchufable
-        palabras: [phev, enchufable, plug-in, t4, t5]
-      - nombre: XC40 gasolina o diésel
-        palabras: [t2, t3, b3, b4, b5, d3, d4, mild hybrid, mhev]
-
   - id: audi-q4
     marca: Audi
     modelo: Q4 e-tron SUV
@@ -59,28 +45,6 @@ modelos:
         palabras: [coupe]
 
   # --- También admitidos ---
-  - id: ford-explorer
-    marca: Ford
-    modelo: Explorer eléctrico
-    prioritario: false
-    alias: [explorer]
-    solo_electrico: false
-    medidas: { altura_cm: 163.0, largo_cm: 446.8, maletero_l: 450 }
-    cola_alta: true
-    variantes_excluidas:
-      - nombre: Explorer híbrido enchufable (el grande, de 5 m)
-        palabras: [phev, enchufable, plug-in, ecoboost]
-
-  - id: vw-id4
-    marca: Volkswagen
-    modelo: ID.4
-    prioritario: false
-    alias: [id4, id 4]
-    solo_electrico: true
-    medidas: { altura_cm: 163.2, largo_cm: 458.2, maletero_l: 543 }
-    cola_alta: true
-    variantes_excluidas: []
-
   - id: mercedes-eqc
     marca: Mercedes-Benz
     modelo: EQC
