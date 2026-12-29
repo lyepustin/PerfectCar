@@ -27,16 +27,74 @@ function setup(...ids: string[]) {
 }
 const titles = (db: Db, view: Parameters<typeof listListings>[1] = 'todos') => listListings(db, view, 1).map((car) => car.km);
 
-test('la primera búsqueda no cuenta como novedad y la lista va de más nuevo a más antiguo', async () => {
+test('en la primera búsqueda todo es nuevo y la lista va de más nuevo a más antiguo', async () => {
   const { db, search } = setup('uno');
   const old = ad({ externalId: 'a', km: 10_000, publishedAt: '2026-12-01T00:00:00.000Z' });
   const recent = ad({ externalId: 'b', km: 20_000, publishedAt: '2026-12-28T00:00:00.000Z' });
   await search(0, { uno: [old, recent] });
   assert.deepEqual(titles(db), [20_000, 10_000]);
-  assert.equal(countListings(db).nuevos, 0);
+  assert.equal(countListings(db).nuevos, 2);
   await search(1, { uno: [old, recent, ad({ externalId: 'c', km: 30_000, publishedAt: '2026-12-15T00:00:00.000Z' })] });
   assert.deepEqual(titles(db), [20_000, 30_000, 10_000]);
   assert.deepEqual(titles(db, 'nuevos'), [30_000]);
+});
+
+test('la marca "Nuevo" dura hasta la siguiente búsqueda terminada, aunque sea del mismo día', async () => {
+  const { db, search } = setup('uno');
+  const [a, b, c, d] = [10_000, 20_000, 30_000, 40_000].map((km) => ad({ externalId: String(km), km }));
+  const marked = () => listListings(db, 'todos', 1).filter((car) => car.isNew).map((car) => car.km);
+  const check = (...expected: number[]) => {
+    assert.deepEqual(marked().sort(), expected);
+    assert.deepEqual(titles(db, 'nuevos').sort(), expected);
+    assert.equal(countListings(db).nuevos, expected.length);
+  };
+  const HOUR = 1 / 24;
+  await search(0, { uno: [a!] });
+  await search(1, { uno: [a!, b!] });
+  check(20_000);
+  await search(1 + HOUR, { uno: [a!, b!, c!] });
+  check(30_000);
+
+  await search(1 + 2 * HOUR, { uno: 'HTTP 403' });
+  assert.equal(lastRun(db)!.status, 'error');
+  check(30_000);
+  db.prepare('INSERT INTO runs (local_date, started_at) VALUES (?, ?)').run('2026-12-30', new Date(START + (1 + 3 * HOUR) * DAY).toISOString());
+  check(30_000);
+
+  await search(1 + 4 * HOUR, { uno: [a!, b!, c!] });
+  check();
+  await search(2, { uno: [a!, b!] });
+  await search(3, { uno: [a!, b!, c!, d!] });
+  check(40_000);
+});
+
+test('al estrenar la marca, todo lo guardado es nuevo hasta la siguiente búsqueda, y solo una vez', async () => {
+  const dir = tempDir();
+  const old = openDb(dir);
+  const search = (db: Db, day: number, ...kms: number[]) => runSearch(db, configWith('uno'), {
+    http: noHttp, now: () => new Date(START + day * DAY), adapters: { uno: fakeAdapter(() => ({ ads: kms.map((km) => ad({ externalId: String(km), km })) })) },
+  });
+  await search(old, 0, 10_000, 15_000);
+  await search(old, 1, 10_000, 20_000);
+  await search(old, 2, 10_000, 20_000);
+  const seen = (db: Db) => db.prepare('SELECT id, first_seen_at, baseline FROM listings ORDER BY id').all();
+  const before = seen(old);
+  assert.equal(countListings(old).nuevos, 0);
+  old.exec('PRAGMA user_version = 1');
+  old.close();
+
+  const db = openDb(dir);
+  assert.deepEqual(titles(db, 'nuevos').sort(), [10_000, 20_000]);
+  assert.ok(listListings(db, 'todos', 1).every((car) => car.isNew));
+  assert.equal(listListings(db, 'retirados', 1)[0]!.isNew, false, 'un anuncio retirado no lleva la marca');
+  assert.deepEqual(seen(db), before, 'las fechas y los avisos no cambian');
+  await search(db, 3, 10_000, 20_000, 30_000);
+  assert.deepEqual(titles(db, 'nuevos'), [30_000]);
+  db.close();
+
+  const again = openDb(dir);
+  assert.deepEqual(titles(again, 'nuevos'), [30_000], 'otro despliegue no vuelve a marcar todo');
+  again.close();
 });
 
 test('ordena por precio, cercanía y preferencias', async () => {

@@ -108,6 +108,9 @@ CREATE TABLE IF NOT EXISTS alarm_log (
 const MIGRATIONS = [
   // Las fichas leídas antes de fijarse en asientos y techo se vuelven a abrir en la siguiente búsqueda.
   'UPDATE listing_links SET detailed = 0',
+  // Al estrenar la marca "Nuevo", todo lo guardado la lleva hasta que termine la siguiente búsqueda.
+  `UPDATE runs SET summary = json_set(summary, '$.allNew', json('true'))
+   WHERE id = (SELECT MAX(id) FROM runs WHERE status IN ('ok', 'incompleta'))`,
 ];
 
 function migrate(db: Db) {
