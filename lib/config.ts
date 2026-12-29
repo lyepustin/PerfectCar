@@ -24,6 +24,12 @@ const vehicleSchema = z.strictObject({
   }),
   cola_alta: z.boolean().nullable(),
   variantes_excluidas: z.array(z.strictObject({ nombre: z.string(), palabras: z.array(z.string()).min(1) })),
+  foto: z.strictObject({
+    autor: z.string().min(1),
+    licencia: z.enum(['CC0 1.0', 'CC BY 4.0', 'CC BY-SA 4.0']),
+    fuente: z.url({ protocol: /^https$/ }),
+    cambios: z.string().min(1).optional(),
+  }).optional(),
 });
 const vehiclesSchema = z.strictObject({ modelos: z.array(vehicleSchema).min(1) });
 

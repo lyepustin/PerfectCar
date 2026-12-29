@@ -1,5 +1,5 @@
 import { html } from 'hono/html';
-import { searchClock, type Config } from '../../lib/config.ts';
+import { searchClock, type Config, type Vehicle } from '../../lib/config.ts';
 import type { Run, SourceCheck } from '../data.ts';
 import { clock, day, euros, measure, plural, safeUrl } from './format.ts';
 import { icon, LABELS } from './icons.ts';
@@ -9,10 +9,13 @@ const DAY_NAMES = { lunes: 'lunes', martes: 'martes', miercoles: 'miércoles', j
 const readOnly = (file: string) => html`<p class="note">Solo lectura. Se cambia en <code>config/${file}</code>.</p>`;
 const joined = (items: string[]) => new Intl.ListFormat('es', { type: 'conjunction' }).format(items);
 
-export function vehiclesPage({ vehicles }: Config) {
+const vehiclePhoto = ({ id, marca, modelo, foto }: Vehicle, base: string) => (foto ? html`<img class="model-photo" src="${base}modelos/${id}.jpg" alt="${marca} ${modelo}" width="804" height="469" loading="lazy">
+      ` : '');
+
+export function vehiclesPage({ vehicles }: Config, base: string) {
   const group = (title: string, priority: boolean) => html`<h2 class="group">${title}</h2>
     ${vehicles.filter((v) => v.prioritario === priority).map((v) => html`<section class="panel">
-      <h3>${v.marca} ${v.modelo}</h3>
+      ${vehiclePhoto(v, base)}<h3>${v.marca} ${v.modelo}</h3>
       <dl class="measures">
         <div><dt>Altura</dt><dd>${measure(v.medidas.altura_cm, 'cm')}</dd></div>
         <div><dt>Largo</dt><dd>${measure(v.medidas.largo_cm, 'cm')}</dd></div>

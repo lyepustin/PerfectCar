@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -88,7 +88,7 @@ export function createWeb({ db, code, push, loadConfig, searchNow, basePath = ''
     const vehicle = loadConfig().vehicles.find((v) => v.id === found.listing.modelId);
     return page(c, found.listing.title, 'coches', carPage({ base, car: found.listing, links: found.links, vehicle }));
   });
-  family.get('/modelos', (c) => page(c, 'Modelos', 'modelos', vehiclesPage(loadConfig())));
+  family.get('/modelos', (c) => page(c, 'Modelos', 'modelos', vehiclesPage(loadConfig(), base)));
   family.get('/preferencias', (c) => page(c, 'Preferencias', 'preferencias', preferencesPage(loadConfig())));
   family.get('/avisos', (c) => page(c, 'Avisos', 'avisos', alarmsPage(loadConfig(), push.publicKey, base)));
   family.get('/informe', (c) => {
@@ -110,6 +110,10 @@ export function createWeb({ db, code, push, loadConfig, searchNow, basePath = ''
   for (const [name, type] of Object.entries(ASSETS)) {
     const content = readFileSync(join(PUBLIC_DIR, name));
     family.get(`/${name}`, (c) => c.body(content, 200, { 'Content-Type': type, 'Cache-Control': 'private, no-cache' }));
+  }
+  for (const name of readdirSync(join(PUBLIC_DIR, 'modelos'))) {
+    const content = readFileSync(join(PUBLIC_DIR, 'modelos', name));
+    family.get(`/modelos/${name}`, (c) => c.body(content, 200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=604800' }));
   }
 
   family.use('/api/*', bodyLimit({ maxSize: 10_000 }));

@@ -38,7 +38,7 @@ Edita el fichero en GitHub y guarda en `main`. Al publicarse, los cambios se apl
 
 | Fichero | Qué contiene |
 | --- | --- |
-| `config/vehicles.yaml` | Modelos que se buscan, nombres, variantes excluidas y medidas de ficha |
+| `config/vehicles.yaml` | Modelos que se buscan, nombres, variantes excluidas, medidas de ficha y créditos de la foto |
 | `config/preferences.yaml` | Umbrales, colores, zona, punto de casa y radio, y qué iconos hacen falta para "cumplir" |
 | `config/notifications.yaml` | Alarmas: hora, días y qué hacer si no hay novedades |
 | `config/sources.yaml` | Portales, y si están activos o pendientes |
@@ -146,3 +146,5 @@ npm run dev          # http://localhost:3000/f/<código>/
 ## Datos de terceros
 
 Las distancias son en línea recta y usan códigos postales y localidades de [GeoNames](https://www.geonames.org/), con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `scripts/build-places.ts` genera el fichero, recortado a Alicante y Murcia.
+
+Las fotos de `app/public/modelos/` son de Wikimedia Commons y **no llevan la licencia MIT** del resto del repositorio. Cada una conserva la suya, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) o [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). El autor, la licencia, el enlace a la original y los cambios de cada una están en el campo `foto` de `config/vehicles.yaml`. La página Modelos no los enseña porque la app es de uso privado; si se abre a más gente, hay que volver a ponerlos a la vista.
