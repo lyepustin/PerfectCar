@@ -86,8 +86,20 @@ const EMPTY: Record<View, string> = {
 };
 const TITLES: Partial<Record<View, string>> = { favoritos: 'Favoritos', retirados: 'Anuncios retirados' };
 
-const banner = (base: string, title: string, detail = '') => html`
-    <a class="banner" href="${base}informe">${icon('alerta')}<span><strong>${title}</strong> ${detail} <u>Ver informe</u></span></a>`;
+const banner = (base: string, text: string) => html`<a class="banner" href="${base}informe">${text}</a>`;
+
+/** Plegado al cargar: el resumen dice qué hay elegido sin tener que abrirlo. */
+function filters(base: string, view: View, sort: Sort, counts: Record<View, number>) {
+  const chip = CHIPS.find((item) => item.view === view);
+  const sortLabel = SORT_LABELS.find((item) => item.sort === sort)!.label;
+  return html`<details class="filters">
+      <summary><span class="filters-text"><span>${chip ? 'Filtrar y ordenar' : 'Ordenar'}</span> <small>${chip ? `${chip.label} · ${sortLabel}` : sortLabel}</small></span>${icon('abajo')}</summary>
+      ${chip ? html`<nav class="chips" aria-label="Filtros">${CHIPS.map((item) => html`
+        <a href="${listUrl(base, item.view, sort)}" ${item.view === view ? html`aria-current="true"` : ''}>${item.label} <b>${counts[item.view]}</b></a>`)}</nav>` : ''}
+      <nav class="sorts" aria-label="Ordenar"><span>Ordenar por</span><div>${SORT_LABELS.map((item) => html`
+        <a href="${listUrl(base, view, item.sort)}" ${item.sort === sort ? html`aria-current="true"` : ''}>${item.label}</a>`)}</div></nav>
+    </details>`;
+}
 
 interface ListProps { base: string; view: View; sort: Sort; page: number; pages: number; cars: Listing[]; counts: Record<View, number>; run: Run | null; running: boolean }
 
@@ -96,16 +108,13 @@ export function listPage({ base, view, sort, page, pages, cars, counts, run, run
   const isMain = !TITLES[view];
   return html`
     ${isMain && run?.status === 'error' ? banner(base, 'La última búsqueda falló')
-      : isMain && failed.length ? banner(base, 'Lista incompleta', `${plural(failed.length, 'portal no se pudo leer entero', 'portales no se pudieron leer enteros')}.`) : ''}
+      : isMain && failed.length ? banner(base, `Lista incompleta: ${plural(failed.length, 'portal', 'portales')} sin leer`) : ''}
     <header class="top${isMain ? ' top-search' : ''}">
       <h1>${TITLES[view] ?? 'Coches'}</h1>
       <p>${run?.finishedAt ? `Última búsqueda: ${day(run.finishedAt)} a las ${clock(run.finishedAt)}` : ''}</p>
       ${isMain ? searchBox(running, listUrl(base, view, sort)) : ''}
     </header>
-    ${isMain ? html`<nav class="chips" aria-label="Filtros">${CHIPS.map((chip) => html`
-      <a href="${listUrl(base, chip.view, sort)}" ${chip.view === view ? html`aria-current="true"` : ''}>${chip.label} <b>${counts[chip.view]}</b></a>`)}</nav>` : ''}
-    ${counts[view] > 1 ? html`<nav class="sorts" aria-label="Ordenar"><span>Ordenar por</span><div>${SORT_LABELS.map((item) => html`
-      <a href="${listUrl(base, view, item.sort)}" ${item.sort === sort ? html`aria-current="true"` : ''}>${item.label}</a>`)}</div></nav>` : ''}
+    ${isMain || counts[view] > 1 ? filters(base, view, sort, counts) : ''}
     ${cars.length ? html`<div class="cards">${cars.map((car) => card(base, car))}</div>` : html`<p class="empty">${EMPTY[view]}</p>`}
     ${pages > 1 ? html`<nav class="pages" aria-label="Páginas">
       ${page > 1 ? html`<a class="button" rel="prev" href="${listUrl(base, view, sort, page - 1)}">Anterior</a>` : html`<span></span>`}
