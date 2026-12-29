@@ -104,12 +104,28 @@ CREATE TABLE IF NOT EXISTS alarm_log (
 ) STRICT;
 `;
 
+/** Cambios en una base de datos que ya existía. Cada uno se aplica una sola vez, en orden. */
+const MIGRATIONS = [
+  // Las fichas leídas antes de fijarse en asientos y techo se vuelven a abrir en la siguiente búsqueda.
+  'UPDATE listing_links SET detailed = 0',
+];
+
+function migrate(db: Db) {
+  const done = Number(db.prepare('PRAGMA user_version').get()!.user_version);
+  if (done >= MIGRATIONS.length) return;
+  transaction(db, () => {
+    for (const change of MIGRATIONS.slice(done)) db.exec(change);
+    db.exec(`PRAGMA user_version = ${MIGRATIONS.length}`);
+  });
+}
+
 export function openDb(pathOrDir: string): Db {
   const inMemory = pathOrDir === ':memory:';
   if (!inMemory) mkdirSync(pathOrDir, { recursive: true });
   const db = new DatabaseSync(inMemory ? ':memory:' : join(pathOrDir, 'perfectcar.db'));
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
+  migrate(db);
   return db;
 }
 

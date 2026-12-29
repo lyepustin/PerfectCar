@@ -1,7 +1,7 @@
 import type { Ad } from '../../lib/types.ts';
-import { toInt } from '../../lib/text.ts';
+import { stripHtml, toInt } from '../../lib/text.ts';
 import { toIso } from '../../lib/time.ts';
-import { nextData, type Json } from '../extract.ts';
+import { detectEquipment, nextData, type Json } from '../extract.ts';
 import { ParseError } from '../http.ts';
 import { searchPages, withParam, type Adapter, type ParsedPage } from './types.ts';
 
@@ -44,6 +44,13 @@ export function parseList(html: string): ParsedPage {
   };
 }
 
+export function parseDetail(html: string): Partial<Ad> {
+  const classified = nextData(html).data?.classified;
+  if (!classified) throw new ParseError('Coches.com ya no trae la ficha del anuncio');
+  return { equipment: detectEquipment(stripHtml(classified.description ?? '')) };
+}
+
 export const cochesCom: Adapter = {
   search: (context) => searchPages(context, parseList, (url, page) => withParam(url, 'page', page)),
+  detail: async (ad, http) => parseDetail((await http.get(ad.url)).body),
 };

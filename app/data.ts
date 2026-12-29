@@ -1,14 +1,16 @@
-import type { Config } from '../lib/config.ts';
+import { CRITERIA, type Config } from '../lib/config.ts';
 import type { Db } from '../lib/db.ts';
 import { isNearby } from '../worker/fit.ts';
-import type { Ad, Equipment, Fit, RunSummary } from '../lib/types.ts';
+import type { Ad, Equipment, Fit, FitItem, RunSummary } from '../lib/types.ts';
 
 export const VIEWS = ['todos', 'cumplen', 'nuevos', 'cerca', 'favoritos', 'retirados'] as const;
 export type View = (typeof VIEWS)[number];
-export const PAGE_SIZE = 40;
+export const SORTS = ['reciente', 'precio', 'cercania', 'preferencias'] as const;
+export type Sort = (typeof SORTS)[number];
+export const PAGE_SIZE = 20;
 
 export interface Listing {
-  id: number; title: string; year: number | null; km: number | null;
+  id: number; title: string; /** Primer anuncio del coche en su portal. */ url: string; year: number | null; km: number | null;
   priceCash: number | null; priceCashConfirmed: boolean; priceFinanced: number | null; previousPrice: number | null; priceChangedAt: string | null;
   city: string | null; province: string | null; photo: string | null; photos: string[];
   publishedAt: string; publishedEstimated: boolean; firstSeenAt: string; lastSeenAt: string; goneAt: string | null;
@@ -29,14 +31,21 @@ function newSince(db: Db): string {
   return text(row?.at) ?? '9999';
 }
 
+const UNKNOWN: FitItem = { state: 'por_confirmar', value: 'por confirmar' };
+/** Un coche de un modelo que ya no se busca conserva el encaje de su día, que puede no tener los criterios de hoy. */
+const toFit = (value: unknown): Fit => {
+  const saved = JSON.parse(String(value)) as Partial<Fit>;
+  return Object.fromEntries(CRITERIA.map((criterion) => [criterion, saved[criterion] ?? UNKNOWN])) as Fit;
+};
+
 const toListing = (row: Row, since: string): Listing => ({
-  id: Number(row.id), title: String(row.title), year: number(row.year), km: number(row.km), modelId: String(row.model_id),
+  id: Number(row.id), title: String(row.title), url: String(row.url), year: number(row.year), km: number(row.km), modelId: String(row.model_id),
   priceCash: number(row.price_cash), priceCashConfirmed: row.price_cash_confirmed === 1, priceFinanced: number(row.price_financed),
   previousPrice: number(row.previous_price), priceChangedAt: text(row.price_changed_at),
   city: text(row.city), province: text(row.province), photo: text(row.photo_url), photos: JSON.parse(String(row.photos)) as string[],
   publishedAt: String(row.published_at), publishedEstimated: row.published_estimated === 1,
   firstSeenAt: String(row.first_seen_at), lastSeenAt: String(row.last_seen_at), goneAt: text(row.gone_at),
-  equipment: JSON.parse(String(row.equipment)) as Equipment, fit: JSON.parse(String(row.fit)) as Fit,
+  equipment: JSON.parse(String(row.equipment)) as Equipment, fit: toFit(row.fit),
   meets: row.meets === 1, active: row.status === 'activo',
   isNew: row.baseline === 0 && String(row.first_seen_at) >= since, isFavorite: row.favorite === 1,
 });
@@ -51,10 +60,19 @@ const FILTERS: Record<View, string> = {
 };
 const FAVORITE = 'EXISTS (SELECT 1 FROM favorites WHERE listing_id = listings.id) AS favorite';
 
-export function listListings(db: Db, view: View, page: number): Listing[] {
+/** Va delante del orden por fecha, que decide los empates. */
+const ORDERS: Record<Sort, string> = {
+  reciente: '',
+  precio: 'price_cash IS NULL, price_cash,',
+  // El encaje guarda la distancia como texto, "35 km": CAST se queda con el número.
+  cercania: `COALESCE(json_extract(fit, '$.distancia.state'), 'por_confirmar') = 'por_confirmar', CAST(json_extract(fit, '$.distancia.value') AS INTEGER),`,
+  preferencias: `(SELECT COUNT(*) FROM json_each(listings.fit) WHERE key IN (${CRITERIA.map((criterion) => `'${criterion}'`).join(', ')}) AND json_extract(value, '$.state') = 'si') DESC,`,
+};
+
+export function listListings(db: Db, view: View, page: number, sort: Sort = 'reciente'): Listing[] {
   const since = newSince(db);
-  const order = view === 'retirados' ? 'gone_at DESC, id DESC' : 'published_at DESC, id DESC';
-  const query = db.prepare(`SELECT *, ${FAVORITE} FROM listings WHERE ${FILTERS[view]} ORDER BY ${order} LIMIT :limit OFFSET :offset`);
+  const recent = view === 'retirados' ? 'gone_at DESC, id DESC' : 'published_at DESC, id DESC';
+  const query = db.prepare(`SELECT *, ${FAVORITE} FROM listings WHERE ${FILTERS[view]} ORDER BY ${ORDERS[sort]} ${recent} LIMIT :limit OFFSET :offset`);
   return query.all({ ...(view === 'nuevos' ? { since } : {}), limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }).map((row) => toListing(row, since));
 }
 
@@ -90,7 +108,6 @@ export const lastRun = (db: Db): Run | null => {
   const row = db.prepare("SELECT * FROM runs WHERE status != 'en_curso' ORDER BY id DESC LIMIT 1").get();
   return row ? toRun(row) : null;
 };
-export const isRunning = (db: Db): boolean => db.prepare("SELECT 1 FROM runs WHERE status = 'en_curso' LIMIT 1").get() !== undefined;
 
 export interface SourceCheck { name: string; url: string; result: string; message: string; date: string }
 /** Última revisión de cada fuente. */

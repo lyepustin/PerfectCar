@@ -160,7 +160,12 @@ function applyOutcomes(db: Db, outcomes: SourceOutcome[], config: Config, now: s
 }
 
 let running: Promise<RunSummary> | null = null;
-export const isSearching = () => running !== null;
+
+/** Pasado este tiempo, una búsqueda sin terminar es de un proceso que se cortó, no una en marcha. */
+const MAX_RUN_MS = 3 * 3_600_000;
+/** Mira la base de datos y no este proceso, porque también se puede buscar con `npm run search`. */
+export const isRunning = (db: Db, now = new Date()): boolean =>
+  db.prepare("SELECT 1 FROM runs WHERE status = 'en_curso' AND started_at > ? LIMIT 1").get(new Date(now.getTime() - MAX_RUN_MS).toISOString()) !== undefined;
 
 /** Búsqueda completa. Si ya hay una en marcha, espera a esa. */
 export function runSearch(db: Db, config: Config, options: SearchOptions = {}): Promise<RunSummary> {

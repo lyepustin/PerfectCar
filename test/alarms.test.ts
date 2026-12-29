@@ -5,7 +5,7 @@ import { openDb } from '../lib/db.ts';
 import { alarmText } from '../worker/alarms.ts';
 import { createPush, subscriptionSchema } from '../worker/push.ts';
 import { createScheduler, needsSearch } from '../worker/scheduler.ts';
-import { runSearch } from '../worker/search.ts';
+import { isRunning, runSearch } from '../worker/search.ts';
 import { ad, configWith, fakeAdapter, noHttp, tempDir } from './helpers.ts';
 
 const endpoint = 'https://web.push.apple.com/abc';
@@ -70,6 +70,45 @@ test('la alarma apagada o de otro día no suena, y una perdida hace horas tampoc
   const { sent, at } = setup({ si_no_hay_novedades: 'avisar' } as Partial<Alarm>);
   await at('2026-12-29T09:00:00Z');
   assert.deepEqual(sent, []);
+});
+
+test('la búsqueda pedida desde la app va en segundo plano, de una en una y sin revisar las fuentes', async () => {
+  const db = openDb(':memory:');
+  const config = configWith('uno');
+  const push = createPush({ db, dataDir: tempDir(), fingerprint: 'h' });
+  const open: (() => void)[] = [];
+  const wait = () => new Promise<void>((resolve) => { open.push(resolve); });
+  let searches = 0;
+  let reviews = 0;
+  const adapter = { search: async () => { searches++; await wait(); return [{ key: 'q', pages: 1, complete: true, ads: [ad()] }]; } };
+  const scheduler = createScheduler({
+    db, push, loadConfig: () => config, log: () => {},
+    search: (using) => runSearch(db, using, { http: noHttp, adapters: { uno: adapter } }),
+    review: async () => { reviews++; await wait(); },
+  });
+
+  assert.equal(scheduler.searchNow(), 'iniciada');
+  assert.equal(isRunning(db), true);
+  assert.equal(scheduler.searchNow(), 'buscando');
+  await scheduler.tick();
+  open.shift()!();
+  await scheduler.idle();
+  assert.deepEqual([searches, reviews, isRunning(db)], [1, 0, false]);
+
+  // Con la tarea diaria, tras la búsqueda viene la revisión, y mientras dura no se empieza otra.
+  db.exec('DELETE FROM runs');
+  await scheduler.tick();
+  assert.equal(scheduler.searchNow(), 'buscando');
+  open.shift()!();
+  while (!reviews) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(scheduler.searchNow(), 'revisando');
+  open.shift()!();
+  await scheduler.idle();
+  assert.equal(searches, 2);
+
+  // También cuenta la que se ha lanzado desde otro proceso.
+  db.prepare('INSERT INTO runs (local_date, started_at) VALUES (?, ?)').run('2026-12-29', new Date().toISOString());
+  assert.equal(scheduler.searchNow(), 'buscando');
 });
 
 test('reintenta una búsqueda fallida, pero no sin parar', () => {

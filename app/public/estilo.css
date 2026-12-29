@@ -15,7 +15,8 @@ button { font: inherit; cursor: pointer; }
 code { font-size: .92em; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 [hidden] { display: none !important; }
-.sprite { position: absolute; }
+.sprite, .hidden-text { position: absolute; }
+.hidden-text { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 .top { padding: 8px 0 14px; }
@@ -29,6 +30,16 @@ code { font-size: .92em; }
 .chips b { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
 .chips a[aria-current] { background: var(--accent); border-color: var(--accent); color: #fff; }
 .chips a[aria-current] b { color: #cfe8e8; }
+
+.search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; }
+.search .note { flex: 1; min-width: 180px; }
+.search .note:empty { display: none; }
+.sorts { margin-bottom: 14px; }
+.sorts span { display: block; margin-bottom: 4px; color: var(--muted); font-size: .8125rem; }
+.sorts div { display: flex; max-width: 480px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.sorts a { flex: 1 1 auto; display: grid; place-items: center; min-height: 44px; padding: 4px 6px; text-align: center; line-height: 1.2; color: var(--ink); text-decoration: none; font-size: .8125rem; font-weight: 600; }
+.sorts a + a { border-left: 1px solid var(--line); }
+.sorts a[aria-current] { background: var(--accent-soft); color: var(--accent); }
 
 .notice { display: block; margin-bottom: 14px; padding: 10px 14px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); font-size: .9375rem; }
 .empty { padding: 40px 16px; text-align: center; color: var(--muted); }
@@ -54,7 +65,9 @@ code { font-size: .92em; }
 .info { display: flex; flex-direction: column; gap: 6px; padding: 14px; flex: 1; }
 .info h2 { font-size: 1rem; line-height: 1.3; font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .info h2 a { color: inherit; text-decoration: none; }
-.info > .note:last-child { margin-top: auto; }
+.info h2 .icon { width: 15px; height: 15px; margin-left: 5px; vertical-align: -1px; color: var(--accent); }
+.dated { font-size: .875rem; font-weight: 600; }
+.more { margin-top: auto; }
 .price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .price strong { font-size: 1.5rem; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .price span, .financed { color: var(--muted); font-size: .875rem; }
@@ -63,14 +76,16 @@ code { font-size: .92em; }
 .measures dt { color: var(--muted); font-size: .8125rem; }
 .measures dd { font-weight: 650; font-variant-numeric: tabular-nums; }
 
-.fits { display: grid; grid-template-columns: repeat(12, minmax(0, 28px)); justify-content: space-between; gap: 3px; padding: 6px 0 4px; }
+.fits { display: grid; grid-template-columns: repeat(13, minmax(0, 28px)); justify-content: space-between; gap: 3px; padding: 6px 0 4px; }
 .fits .fit { width: 100%; height: auto; aspect-ratio: 1; }
 .fit { position: relative; flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--off-soft); color: var(--off); }
 .fit .icon { width: 18px; height: 18px; stroke-width: 2; }
 .fit-si { background: var(--accent-soft); color: var(--accent); }
 .fit-por_confirmar::after { content: "?"; position: absolute; right: -3px; top: -5px; width: 13px; height: 13px; border-radius: 50%; background: var(--surface); color: var(--muted); font-size: 11px; font-weight: 700; line-height: 13px; text-align: center; }
 
-.pages { display: flex; justify-content: center; gap: 12px; padding: 24px 0; }
+.pages { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: 24px 0; }
+.pages > :first-child { justify-self: start; }
+.pages > :last-child { justify-self: end; }
 .links { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 600; text-decoration: none; }
 .button-main { background: var(--accent); border-color: var(--accent); color: #fff; }

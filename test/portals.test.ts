@@ -30,12 +30,12 @@ test('AutoScout24: listado y ficha', () => {
   assert.equal(first!.photos![0], 'https://p.example/a.jpg/720x540.webp');
 
   const detail = autoscout.parseDetail(nextPage({ listingDetails: {
-    description: '<b>Precio al contado: 41.800 €</b> con bomba de calor', location: { zip: '3820', latitude: 38.72, longitude: -0.45 },
-    vehicle: { bodyColor: 'Blanco', equipment: { comfort: [{ id: 'Control de crucero adaptativo' }] } },
+    description: '<b>Precio al contado: 41.800 €</b> con techo panorámico', location: { zip: '3820', latitude: 38.72, longitude: -0.45 },
+    vehicle: { bodyColor: 'Blanco', equipment: { comfort: [{ id: { formatted: 'Asientos calefactables' } }] } },
     prices: { public: { priceRaw: 39200 } }, createdTimestampWithOffset: '2026-12-01T10:00:00Z',
   } }));
   assert.deepEqual([detail.priceCash, detail.priceFinanced, detail.postalCode], [41800, 39200, '03820']);
-  assert.deepEqual(detail.equipment, { acc: true, heatPump: true });
+  assert.deepEqual(detail.equipment, { heatedSeats: true, panoramicRoof: true });
 });
 
 test('Coches.com: ignora la oferta de 1 € y trae las medidas', () => {
@@ -128,9 +128,64 @@ test('si una página falla, se conservan las demás y se dice', async () => {
 
 test('lee equipamiento y precio al contado en textos libres', () => {
   assert.deepEqual(detectEquipment('Cámara trasera. Sensores de aparcamiento delanteros. SoH 94%'), { camera: true, sensors: true, sohPercent: 94 });
-  assert.deepEqual(detectEquipment('Control de crucero. Sin bomba de calor'), {});
+  assert.deepEqual(detectEquipment('Control de crucero. Sin techo panorámico'), {});
   assert.equal(cashPriceInText('Precio financiado 29.900 €. Precio al contado: 32.900 €'), 32900);
   assert.equal(cashPriceInText('Oferta 29.900 €'), null);
+});
+
+test('distingue asientos y techo de otras cosas parecidas', () => {
+  const heated = { heatedSeats: true };
+  const ventilated = { ventilatedSeats: true };
+  const cases: [string, object][] = [
+    ['Asientos calefactados para conductor y acompañante', heated],
+    ['Asientos delanteros de cuero con calefacción', heated],
+    ['Calefacción de los asientos delanteros', heated],
+    ['Volante y asientos calefactables', heated],
+    ['Asientos y volante calefactables', heated],
+    ['Asientos ventilados', ventilated],
+    ['Asientos delanteros climatizados', ventilated],
+    ['Ventilación de asientos', ventilated],
+    ['Asientos delanteros eléctricos, calefactables, ventilados y con memoria', { ...heated, ...ventilated }],
+    ['Techo solar panorámico', { panoramicRoof: true }],
+    ['Techo de cristal panorámico', { panoramicRoof: true }],
+    ['Asientos deportivos, discos de freno ventilados', {}],
+    ['Asientos deportivos - Volante calefactable', {}],
+    ['Asientos de tela y volante calefactable', {}],
+    ['Asientos de piel, calefacción, climatizador', {}],
+    ['Asientos traseros. Climatizador', {}],
+    ['Salidas de ventilación de los asientos traseros', {}],
+    ['Luneta trasera calefactable', {}],
+    ['Asientos sin calefacción', {}],
+    ['Techo solar', {}],
+    ['Techo interior de tela. Vista panorámica', {}],
+    ['Alerón en el techo', {}],
+  ];
+  for (const [text, expected] of cases) assert.deepEqual(detectEquipment(text), expected, text);
+});
+
+test('las fichas de Coches.com, Motor.es, OcasionPlus y Crestanevada traen equipamiento', async () => {
+  const expected = { heatedSeats: true, panoramicRoof: true };
+  assert.deepEqual(cochesCom.parseDetail(nextPage({ data: { classified: { description: 'Techo panorámico<br>Asientos calefactables' } } })).equipment, expected);
+
+  // El texto largo va aparte y su longitud está en bytes: "á" ocupa dos.
+  const description = 'Techo panorámico. Asientos calefactables.';
+  const vehicle = { id: '1', description: '$e0', sheet: { colors: { exterior: { color: 'Negro' } }, extras: [] } };
+  const motor = motorEs.parseDetail(flightPage(`{"vehicle":${JSON.stringify(vehicle)}}\ne0:T${Buffer.byteLength(description).toString(16)},${description}d2:["Asientos ventilados"]`));
+  assert.deepEqual([motor.color, motor.equipment], ['Negro', expected]);
+
+  // Los textos de la web llevan otro "vehicle" antes que el coche.
+  const plus = ocasionplus.parseDetail(flightPage(`"steps":{"vehicle":{"vehicle":"Vehículo"}},{"vehicle":${JSON.stringify({
+    id: 'a06', color: 'Blanco', images: [{ medium: 'https://p.example/m' }], extras: [{ description: 'Techo panorámico', price: 499 }, { description: 'Asientos calefactables', price: 737 }],
+  })}}`));
+  assert.deepEqual([plus.color, plus.photos, plus.equipment], ['Blanco', ['https://p.example/m'], expected]);
+  assert.throws(() => ocasionplus.parseDetail(flightPage('"vehicle":"Vehículo"')), ParseError);
+
+  const url = 'https://x.example/eqb-12345';
+  const car = { '@type': 'Car', name: 'EQB', brand: 'Mercedes-Benz', model: 'EQB', url, description: 'Destaca su techo panorámico.', offers: { price: 30000 } };
+  const http = pages({ [url]: `<ul class="menu"><li>Asientos ventilados</li></ul>${jsonLdPage({ '@graph': [car] })}<div class="equipamiento-completo relative"><details><ul><li>Asientos calefactables</li></ul></details></div>` });
+  const [listed] = jsonld.parseList(jsonLdPage(car), url).ads;
+  assert.deepEqual(listed!.equipment, { panoramicRoof: true });
+  assert.deepEqual((await jsonld.jsonLdDetail(listed!, http)).equipment, expected);
 });
 
 test('robots.txt: gana la regla más larga', () => {

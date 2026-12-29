@@ -47,6 +47,58 @@ document.querySelector('[data-back]')?.addEventListener('click', (event) => {
 });
 if (document.querySelector('.cards')) sessionStorage.setItem('list', '1');
 
+const search = document.getElementById('search');
+if (search) setUpSearch();
+
+function setUpSearch() {
+  const start = document.getElementById('search-start');
+  const status = document.getElementById('search-status');
+  const reload = document.getElementById('search-reload');
+  let timer;
+
+  function watch(text) {
+    status.textContent = text;
+    start.disabled = true;
+    reload.hidden = true;
+    clearTimeout(timer);
+    timer = setTimeout(check, 5000);
+  }
+
+  async function check() {
+    // En segundo plano no se pregunta: al volver a la app se mira de nuevo.
+    if (document.visibilityState !== 'visible') return;
+    clearTimeout(timer);
+    try {
+      const run = await (await api('busqueda')).json();
+      if (run.running) { timer = setTimeout(check, 5000); return; }
+      search.dataset.running = 'false';
+      start.disabled = false;
+      reload.hidden = false;
+      const found = run.newListings === 1 ? '1 coche nuevo' : run.newListings ? `${run.newListings} coches nuevos` : 'sin coches nuevos';
+      status.textContent = run.status === 'error' ? 'La búsqueda ha fallado.' : `Búsqueda terminada: ${found}.`;
+    } catch { timer = setTimeout(check, 15000); }
+  }
+
+  start.addEventListener('click', async () => {
+    start.disabled = true;
+    try {
+      const { result } = await (await api('busqueda', 'POST')).json();
+      if (result === 'revisando') {
+        status.textContent = 'Ahora se están revisando las fuentes. Prueba dentro de unos minutos.';
+        start.disabled = false;
+        return;
+      }
+      search.dataset.running = 'true';
+      watch(result === 'iniciada' ? 'Buscando ahora. Puede tardar varios minutos.' : 'Ya hay una búsqueda en marcha. Puede tardar varios minutos.');
+    } catch {
+      status.textContent = 'No se ha podido empezar. Comprueba la conexión.';
+      start.disabled = false;
+    }
+  });
+  document.addEventListener('visibilitychange', () => { if (search.dataset.running === 'true') check(); });
+  if (search.dataset.running === 'true') watch(status.textContent);
+}
+
 const worker = 'serviceWorker' in navigator ? navigator.serviceWorker.register(`${base}sw.js`, { scope: base }).then(() => navigator.serviceWorker.ready) : null;
 worker?.catch(() => {});
 

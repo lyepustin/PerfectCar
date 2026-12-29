@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { countListings, getListing, isRunning, lastRun, listListings, setFavorite } from '../app/data.ts';
+import { countListings, getListing, lastRun, listListings, PAGE_SIZE, setFavorite, type Sort } from '../app/data.ts';
 import type { Config } from '../lib/config.ts';
 import { openDb, type Db } from '../lib/db.ts';
 import type { Ad } from '../lib/types.ts';
 import type { Adapter } from '../worker/adapters/types.ts';
-import { runSearch } from '../worker/search.ts';
+import { isRunning, runSearch } from '../worker/search.ts';
 import { refreshAll } from '../worker/store.ts';
-import { ad, configWith, fakeAdapter, noHttp } from './helpers.ts';
+import { ad, configWith, fakeAdapter, noHttp, tempDir } from './helpers.ts';
 
 const DAY = 86_400_000;
 const START = Date.parse('2026-12-29T07:00:00Z');
@@ -37,6 +37,67 @@ test('la primera búsqueda no cuenta como novedad y la lista va de más nuevo a 
   await search(1, { uno: [old, recent, ad({ externalId: 'c', km: 30_000, publishedAt: '2026-12-15T00:00:00.000Z' })] });
   assert.deepEqual(titles(db), [20_000, 30_000, 10_000]);
   assert.deepEqual(titles(db, 'nuevos'), [30_000]);
+});
+
+test('ordena por precio, cercanía y preferencias', async () => {
+  const { db, search } = setup('uno');
+  const car = (km: number, day: string, over: Partial<Ad>) => ad({ externalId: String(km), km, publishedAt: `2026-12-${day}T00:00:00.000Z`, ...over });
+  await search(0, { uno: [
+    car(10_000, '01', { priceCash: 30_000, city: 'Benidorm', province: 'Alicante' }),
+    car(20_000, '02', { priceCash: null, city: 'Pueblo Inventado', province: 'Alicante' }),
+    car(30_000, '03', { priceCash: 45_000, city: 'Torrevieja', province: 'Alicante' }),
+    car(40_000, '04', { priceCash: 32_000, city: 'Murcia', province: 'Murcia', color: 'Blanco', equipment: { heatedSeats: true } }),
+  ] });
+  const by = (sort: Sort) => listListings(db, 'todos', 1, sort).map((listing) => listing.km);
+  assert.deepEqual(by('reciente'), [40_000, 30_000, 20_000, 10_000]);
+  assert.deepEqual(by('precio'), [10_000, 40_000, 30_000, 20_000]);
+  assert.deepEqual(by('cercania'), [30_000, 40_000, 10_000, 20_000]);
+  assert.equal(by('preferencias')[0], 40_000);
+  const lit = listListings(db, 'todos', 1, 'preferencias').map((listing) => Object.values(listing.fit).filter((item) => item.state === 'si').length);
+  assert.deepEqual(lit, [...lit].sort((a, b) => b - a));
+});
+
+test('cada página trae 20 coches y ninguno se repite ni se pierde', async () => {
+  const { db, search } = setup('uno');
+  await search(0, { uno: Array.from({ length: 45 }, (_, i) => ad({ externalId: String(i), km: 10_000 + i * 1_000 })) });
+  const found = [1, 2, 3].map((page) => listListings(db, 'todos', page, 'precio').map((car) => car.id));
+  assert.equal(PAGE_SIZE, 20);
+  assert.deepEqual(found.map((page) => page.length), [20, 20, 5]);
+  assert.equal(new Set(found.flat()).size, 45);
+});
+
+test('un coche de un modelo retirado con el encaje antiguo se sigue pudiendo abrir', async () => {
+  const { db, search } = setup('uno');
+  await search(0, { uno: [ad()] });
+  db.prepare(`UPDATE listings SET fit = '{"acc":{"state":"si","value":"sí"}}'`).run();
+  const [car] = listListings(db, 'todos', 1, 'preferencias');
+  assert.deepEqual(car!.fit.techo_panoramico, { state: 'por_confirmar', value: 'por confirmar' });
+});
+
+test('las fichas leídas con una versión anterior se vuelven a abrir una vez', async () => {
+  const dir = tempDir();
+  const old = openDb(dir);
+  let opened = 0;
+  const adapters = { uno: { ...fakeAdapter(() => ({ ads: [ad()] })), detail: async () => { opened++; return { equipment: { heatedSeats: true } }; } } };
+  const search = (db: Db) => runSearch(db, configWith('uno'), { http: noHttp, adapters });
+  await search(old);
+  await search(old);
+  assert.equal(opened, 1);
+  old.exec('PRAGMA user_version = 0');
+  old.close();
+  const db = openDb(dir);
+  await search(db);
+  await search(db);
+  assert.equal(opened, 2);
+  assert.equal(listListings(db, 'todos', 1)[0]!.fit.asientos_calefactables.state, 'si');
+  db.close();
+});
+
+test('una búsqueda que se cortó hace horas no cuenta como en marcha', () => {
+  const db = openDb(':memory:');
+  db.prepare("INSERT INTO runs (local_date, started_at) VALUES ('2026-12-29', '2026-12-29T07:00:00.000Z')").run();
+  assert.equal(isRunning(db, new Date('2026-12-29T07:30:00Z')), true);
+  assert.equal(isRunning(db, new Date('2026-12-29T11:00:00Z')), false);
 });
 
 test('lo de fuera de la zona se cuenta como descartado y no entra', async () => {

@@ -4,6 +4,7 @@ import { localTime, parseClock } from '../lib/time.ts';
 import type { RunSummary } from '../lib/types.ts';
 import { dueAlarms, fireAlarm, GRACE_MINUTES } from './alarms.ts';
 import type { Push } from './push.ts';
+import { isRunning } from './search.ts';
 
 const TICK_MS = 30_000;
 const MAX_FAILED_RUNS = 3;
@@ -25,6 +26,9 @@ export function needsSearch(db: Db, config: Config, now: Date): boolean {
   return now.getTime() - Date.parse(String(runs.at(-1)!.started_at)) >= RETRY_MINUTES * 60_000;
 }
 
+/** "revisando": no hay ninguna búsqueda en marcha, pero sí la revisión de fuentes, que también lee portales. */
+export type SearchRequest = 'iniciada' | 'buscando' | 'revisando';
+
 export interface SchedulerOptions {
   db: Db;
   push: Push;
@@ -39,7 +43,7 @@ export function createScheduler({ db, push, loadConfig, search, review, now = ()
   let job: Promise<void> | null = null;
   let searching = false;
 
-  async function daily(config: Config) {
+  async function run(config: Config, withReview: boolean) {
     searching = true;
     try {
       const { activeListings, newListings } = await search(config);
@@ -47,14 +51,25 @@ export function createScheduler({ db, push, loadConfig, search, review, now = ()
     } finally {
       searching = false;
     }
-    await review(config);
+    if (withReview) await review(config);
+  }
+
+  /** Solo hay un trabajo a la vez: dos juntos gastarían el doble de memoria. */
+  function launch(config: Config, withReview: boolean) {
+    job = run(config, withReview).catch((error) => log(`Falló la búsqueda${withReview ? ' o la revisión de fuentes' : ''}: ${(error as Error).message}`)).finally(() => { job = null; });
+  }
+
+  /** Búsqueda pedida desde la app. No espera a que termine ni revisa las fuentes. */
+  function searchNow(): SearchRequest {
+    if (searching || isRunning(db, now())) return 'buscando';
+    if (job) return 'revisando';
+    launch(loadConfig(), false);
+    return 'iniciada';
   }
 
   async function tick() {
     const config = loadConfig();
-    if (!job && needsSearch(db, config, now())) {
-      job = daily(config).catch((error) => log(`Falló la tarea diaria: ${(error as Error).message}`)).finally(() => { job = null; });
-    }
+    if (!job && needsSearch(db, config, now())) launch(config, true);
     const local = localTime(now(), config.notifications.zona_horaria);
     for (const alarm of dueAlarms(db, config.notifications, local)) {
       if (searching && local.minutes - parseClock(alarm.hora) < MAX_WAIT_MINUTES) continue;
@@ -65,6 +80,7 @@ export function createScheduler({ db, push, loadConfig, search, review, now = ()
 
   return {
     tick,
+    searchNow,
     idle: () => job ?? Promise.resolve(),
     start() {
       // Una búsqueda a medias al arrancar es de un proceso que ya no existe.

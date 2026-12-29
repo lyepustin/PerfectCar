@@ -6,7 +6,7 @@ import { formatClock, parseClock, WEEKDAYS } from './time.ts';
 
 export const CRITERIA = [
   'altura', 'largo', 'maletero', 'cola_alta', 'color', 'precio',
-  'zona', 'distancia', 'acc', 'bomba_calor', 'camara_sensores', 'ano',
+  'zona', 'distancia', 'asientos_ventilados', 'asientos_calefactables', 'techo_panoramico', 'camara_sensores', 'ano',
 ] as const;
 export type Criterion = (typeof CRITERIA)[number];
 
@@ -48,7 +48,7 @@ const preferencesSchema = z.strictObject({
     longitud: z.number().min(-180).max(180),
     radio_km: z.number().positive(),
   }),
-  equipamiento: z.array(z.enum(['acc', 'bomba_calor', 'camara_sensores'])),
+  equipamiento: z.array(z.enum(['asientos_ventilados', 'asientos_calefactables', 'techo_panoramico', 'camara_sensores'])),
   cumple_si: z.array(z.enum(CRITERIA)).min(1),
 });
 

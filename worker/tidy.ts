@@ -2,6 +2,7 @@ import type { Vehicle } from '../lib/config.ts';
 import { distanceKm, postalPoint, townPoint } from '../lib/places.ts';
 import { hasPhrase, normalize } from '../lib/text.ts';
 import type { Ad } from '../lib/types.ts';
+import { detectEquipment } from './extract.ts';
 
 /** Por debajo de esto no es el precio de un coche: es una cuota o un "1 €" de reclamo. */
 const MIN_PRICE = 5000;
@@ -44,6 +45,8 @@ export function tidyAd(ad: Ad): Ad {
     priceFinanced: price(ad.priceFinanced),
     city: ad.city ? placeName(ad.city.trim()) : null,
     province: postalCode ? provinceOf(postalCode) ?? ad.province ?? null : ad.province ?? null,
+    // Algunos vendedores ponen el equipamiento en el título, y hay portales que no dejan leer nada más.
+    equipment: { ...detectEquipment(`${ad.title} . ${ad.version ?? ''}`), ...ad.equipment },
   };
 }
 
