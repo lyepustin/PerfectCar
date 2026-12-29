@@ -7,6 +7,9 @@
 #                 false -> hay versiones de gasolina o híbridas; el anuncio debe decir que es eléctrico.
 # variantes_excluidas: versiones del mismo modelo que no valen. Se descartan si el
 #                      anuncio contiene alguna de sus palabras.
+# foto:    opcional. Créditos de app/public/modelos/<id>.jpg (12:7, 804 px de ancho). Sin ella, el modelo sale sin foto.
+#          licencia: CC0 1.0, CC BY 4.0 o CC BY-SA 4.0. cambios: lo que se ha tocado de la original, que hay que decirlo.
+#          Los móviles guardan cada foto una semana, así que un cambio puede tardar eso en verse.
 
 modelos:
   # --- Prioritarios ---
@@ -19,6 +22,11 @@ modelos:
     medidas: { altura_cm: 166.7, largo_cm: 468.4, maletero_l: 495 }
     cola_alta: true
     variantes_excluidas: []
+    foto:
+      autor: Alexander Migl
+      licencia: CC BY-SA 4.0
+      fuente: https://commons.wikimedia.org/wiki/File:Mercedes-Benz_X243_(2023)_IMG_2853.jpg
+      cambios: reducida y con la matrícula difuminada
 
   - id: audi-q4
     marca: Audi
@@ -31,6 +39,11 @@ modelos:
     variantes_excluidas:
       - nombre: Q4 Sportback e-tron
         palabras: [sportback]
+    foto:
+      autor: Aos.1905
+      licencia: CC BY 4.0
+      fuente: https://commons.wikimedia.org/wiki/File:Audi_Q4_45_e-tron_(front_three-quarter_view)_at_EV_LIFE_KOBE_2026.jpg
+      cambios: recortada
 
   - id: skoda-enyaq
     marca: Škoda
@@ -43,6 +56,11 @@ modelos:
     variantes_excluidas:
       - nombre: Enyaq Coupé
         palabras: [coupe]
+    foto:
+      autor: Ssu
+      licencia: CC BY-SA 4.0
+      fuente: https://commons.wikimedia.org/wiki/File:2024_Skoda_Enyaq,_white.jpg
+      cambios: recortada
 
   # --- También admitidos ---
   - id: mercedes-eqc
@@ -54,6 +72,11 @@ modelos:
     medidas: { altura_cm: 162.3, largo_cm: 476.1, maletero_l: 500 }
     cola_alta: true
     variantes_excluidas: []
+    foto:
+      autor: Damian B Oh
+      licencia: CC BY-SA 4.0
+      fuente: https://commons.wikimedia.org/wiki/File:Mercedes-Benz_N293_EQC_400_4MATIC_Obsidian_Black_(6).jpg
+      cambios: recortada
 
   - id: mg-s6
     marca: MG
@@ -64,3 +87,8 @@ modelos:
     medidas: { altura_cm: 167.2, largo_cm: 470.8, maletero_l: 674 }
     cola_alta: true
     variantes_excluidas: []
+    foto:
+      autor: S5A-0043
+      licencia: CC BY 4.0
+      fuente: https://commons.wikimedia.org/wiki/File:(SGP-Singapore)_Showcar_MGS6_EV_No-plate_2026-01-09.jpg
+      cambios: recortada

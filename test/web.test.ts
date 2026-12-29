@@ -253,3 +253,29 @@ test('al quitar un portal de la configuración, lo guardado se sigue abriendo y 
   assert.match(await open('coche/1'), /antiguo: el anuncio ya no está/);
   assert.equal(own.prepare("SELECT COUNT(*) AS n FROM source_checks WHERE source_id = 'antiguo'").get()!.n, 1);
 });
+
+test('cada modelo con foto la enseña con su crédito, con y sin prefijo; sin foto, la tarjeta no cambia', async () => {
+  const [withPhoto, withoutPhoto] = [config.vehicles[0]!, { ...config.vehicles[1]!, foto: undefined }];
+  for (const basePath of ['/perfectcar', '']) {
+    const open = async (vehicles: typeof config.vehicles) => (await createWeb({ db, code, push: createPush({ db, dataDir: tempDir(), fingerprint: 'h' }), loadConfig: () => ({ ...config, vehicles }), searchNow: () => 'iniciada', basePath }).request(`/f/${code}/modelos`)).text();
+    const cards = (await open([withPhoto, withoutPhoto])).match(/<section class="panel">[\s\S]*?<\/section>/g)!;
+    assert.equal(cards.length, 2);
+    assert.match(cards[0]!, new RegExp(`<img src="${basePath}/f/${code}/modelos/${withPhoto.id}.jpg"[^>]*loading="lazy"[\\s\\S]*<h3>`));
+    assert.equal(linkTo(cards[0]!, withPhoto.foto!.autor), withPhoto.foto!.fuente);
+    assert.equal(linkTo(cards[0]!, withPhoto.foto!.licencia), 'https://creativecommons.org/licenses/by-sa/4.0/');
+    assert.match(cards[0]!, /matrícula difuminada/);
+    assert.match(cards[1]!, /^<section class="panel">\s*<h3>/);
+    assert.doesNotMatch(cards[1]!, /<img|<figure|undefined/);
+  }
+});
+
+test('las fotos de la configuración existen, se guardan en el móvil y solo se ven con el código', async () => {
+  const photos = config.vehicles.filter((v) => v.foto);
+  assert.ok(photos.length);
+  for (const { id } of photos) {
+    const { status, headers } = await inside(`modelos/${id}.jpg`);
+    assert.deepEqual([status, headers.get('content-type'), headers.get('cache-control')], [200, 'image/jpeg', 'private, max-age=604800'], id);
+    assert.equal((await get(`/f/otro-codigo-000000000000000/modelos/${id}.jpg`)).status, 404);
+  }
+  assert.equal((await inside('modelos/no-existe.jpg')).status, 404);
+});
