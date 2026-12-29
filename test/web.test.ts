@@ -140,11 +140,33 @@ test('las páginas y los filtros conservan el orden, con y sin prefijo', async (
 test('el título abre el primer anuncio en otra pestaña y la ficha enseña todos', async () => {
   const open = await webWith({ uno: [ad()], dos: [ad({ externalId: 'z', url: 'https://dos.example/z', km: 30_050 })] });
   const list = await open('');
-  assert.match(list, /<h2><a href="https:\/\/portal\.example\/a1" target="_blank" rel="noopener noreferrer">/);
+  assert.match(list, /<h2>.*<a href="https:\/\/portal\.example\/a1" target="_blank" rel="noopener noreferrer">/);
   assert.equal(linkTo(list, 'Ver ficha'), `/perfectcar/f/${code}/coche/1`);
   assert.match(list, new RegExp(`class="photo" href="/perfectcar/f/${code}/coche/1"`));
   const car = await open('coche/1');
   assert.match(car, /https:\/\/portal\.example\/a1[\s\S]*https:\/\/dos\.example\/z/);
+});
+
+test('un coche nuevo lleva la etiqueta junto al nombre y su tarjeta otro fondo; los demás, no', async () => {
+  const own = openDb(':memory:');
+  const stock = [ad({ title: 'Mercedes-Benz EQB 250' })];
+  const search = (at: string) => runSearch(own, config, { http: noHttp, now: () => new Date(at), adapters: { uno: fakeAdapter(() => ({ ads: stock })) } });
+  await search('2026-12-28T07:00:00Z');
+  stock.push(ad({ externalId: 'b', km: 60_000, title: 'Mercedes-Benz EQB 300' }));
+  await search('2026-12-29T07:00:00Z');
+  const app = createWeb({ db: own, code, push: createPush({ db: own, dataDir: tempDir(), fingerprint: 'h' }), loadConfig: () => config, searchNow: () => 'iniciada' });
+  const open = async (path: string) => (await app.request(`/f/${code}/${path}`)).text();
+
+  const list = await open('');
+  const card = (name: string) => list.match(/<article[\s\S]*?<\/article>/g)!.find((html) => html.includes(name))!;
+  assert.match(card('EQB 300'), /<article class="card card-new">[\s\S]*<h2><span class="badge badge-new">Nuevo<\/span> <a /);
+  assert.doesNotMatch(card('EQB 250'), /card-new|Nuevo/);
+  assert.equal(linkTo(list, 'Nuevos 1'), `/f/${code}/?ver=nuevos`);
+  const only = await open('?ver=nuevos');
+  assert.match(only, /EQB 300/);
+  assert.doesNotMatch(only, /EQB 250/);
+  assert.doesNotMatch(await open('coche/1'), /badge-new/);
+  assert.match(await open('coche/2'), /badge-new/);
 });
 
 test('un enlace raro en un anuncio no llega al título', async () => {

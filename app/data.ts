@@ -23,13 +23,13 @@ type Row = Record<string, unknown>;
 const text = (value: unknown) => (value === null || value === undefined ? null : String(value));
 const number = (value: unknown) => (value === null || value === undefined ? null : Number(value));
 
-/** Momento de la primera búsqueda del último día con búsqueda: lo visto desde entonces es nuevo. */
-function newSince(db: Db): string {
-  const row = db.prepare(`
-    SELECT MIN(started_at) AS at FROM runs WHERE status IN ('ok', 'incompleta')
-      AND local_date = (SELECT MAX(local_date) FROM runs WHERE status IN ('ok', 'incompleta'))`).get();
-  return text(row?.at) ?? '9999';
-}
+/**
+ * Nuevo: apareció por primera vez en la última búsqueda terminada, sea la diaria o "Buscar ahora".
+ * Una que falló entera no cuenta, y no borra las marcas.
+ */
+const IS_NEW = `(status = 'activo' AND first_seen_at >= COALESCE((
+  SELECT CASE WHEN json_extract(summary, '$.allNew') THEN '' ELSE started_at END
+  FROM runs WHERE status IN ('ok', 'incompleta') ORDER BY id DESC LIMIT 1), ''))`;
 
 const UNKNOWN: FitItem = { state: 'por_confirmar', value: 'por confirmar' };
 /** Un coche de un modelo que ya no se busca conserva el encaje de su día, que puede no tener los criterios de hoy. */
@@ -38,7 +38,7 @@ const toFit = (value: unknown): Fit => {
   return Object.fromEntries(CRITERIA.map((criterion) => [criterion, saved[criterion] ?? UNKNOWN])) as Fit;
 };
 
-const toListing = (row: Row, since: string): Listing => ({
+const toListing = (row: Row): Listing => ({
   id: Number(row.id), title: String(row.title), url: String(row.url), year: number(row.year), km: number(row.km), modelId: String(row.model_id),
   priceCash: number(row.price_cash), priceCashConfirmed: row.price_cash_confirmed === 1, priceFinanced: number(row.price_financed),
   previousPrice: number(row.previous_price), priceChangedAt: text(row.price_changed_at),
@@ -47,18 +47,18 @@ const toListing = (row: Row, since: string): Listing => ({
   firstSeenAt: String(row.first_seen_at), lastSeenAt: String(row.last_seen_at), goneAt: text(row.gone_at),
   equipment: JSON.parse(String(row.equipment)) as Equipment, fit: toFit(row.fit),
   meets: row.meets === 1, active: row.status === 'activo',
-  isNew: row.baseline === 0 && String(row.first_seen_at) >= since, isFavorite: row.favorite === 1,
+  isNew: row.is_new === 1, isFavorite: row.favorite === 1,
 });
 
 const FILTERS: Record<View, string> = {
   todos: "status = 'activo'",
   cumplen: "status = 'activo' AND meets = 1",
-  nuevos: "status = 'activo' AND baseline = 0 AND first_seen_at >= :since",
+  nuevos: IS_NEW,
   cerca: "status = 'activo' AND json_extract(fit, '$.distancia.state') = 'si'",
   favoritos: 'id IN (SELECT listing_id FROM favorites)',
   retirados: "status = 'desaparecido'",
 };
-const FAVORITE = 'EXISTS (SELECT 1 FROM favorites WHERE listing_id = listings.id) AS favorite';
+const COLUMNS = `*, EXISTS (SELECT 1 FROM favorites WHERE listing_id = listings.id) AS favorite, ${IS_NEW} AS is_new`;
 
 /** Va delante del orden por fecha, que decide los empates. */
 const ORDERS: Record<Sort, string> = {
@@ -70,25 +70,23 @@ const ORDERS: Record<Sort, string> = {
 };
 
 export function listListings(db: Db, view: View, page: number, sort: Sort = 'reciente'): Listing[] {
-  const since = newSince(db);
   const recent = view === 'retirados' ? 'gone_at DESC, id DESC' : 'published_at DESC, id DESC';
-  const query = db.prepare(`SELECT *, ${FAVORITE} FROM listings WHERE ${FILTERS[view]} ORDER BY ${ORDERS[sort]} ${recent} LIMIT :limit OFFSET :offset`);
-  return query.all({ ...(view === 'nuevos' ? { since } : {}), limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }).map((row) => toListing(row, since));
+  const query = db.prepare(`SELECT ${COLUMNS} FROM listings WHERE ${FILTERS[view]} ORDER BY ${ORDERS[sort]} ${recent} LIMIT :limit OFFSET :offset`);
+  return query.all({ limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }).map(toListing);
 }
 
 export function countListings(db: Db): Record<View, number> {
-  const since = newSince(db);
   return Object.fromEntries(VIEWS.map((view) => [
-    view, Number(db.prepare(`SELECT COUNT(*) AS n FROM listings WHERE ${FILTERS[view]}`).get(view === 'nuevos' ? { since } : {})!.n),
+    view, Number(db.prepare(`SELECT COUNT(*) AS n FROM listings WHERE ${FILTERS[view]}`).get()!.n),
   ])) as Record<View, number>;
 }
 
 export function getListing(db: Db, id: number): { listing: Listing; links: Link[] } | null {
-  const row = db.prepare(`SELECT *, ${FAVORITE} FROM listings WHERE id = ?`).get(id);
+  const row = db.prepare(`SELECT ${COLUMNS} FROM listings WHERE id = ?`).get(id);
   if (!row) return null;
   const links = db.prepare("SELECT portal, url, active, json_extract(ad, '$.city') AS city FROM listing_links WHERE listing_id = ? ORDER BY active DESC, id").all(id)
     .map((link) => ({ portal: String(link.portal), url: String(link.url), active: link.active === 1, city: text(link.city) }));
-  return { listing: toListing(row, newSince(db)), links };
+  return { listing: toListing(row), links };
 }
 
 export const favoriteIds = (db: Db): number[] => db.prepare('SELECT listing_id FROM favorites').all().map((row) => Number(row.listing_id));

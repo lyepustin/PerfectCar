@@ -12,9 +12,9 @@ const priceDrop = (car: Listing) => (car.previousPrice && car.priceCash && car.p
 
 const dated = (car: Listing) => html`<p class="dated">${car.publishedEstimated ? 'Visto por primera vez' : 'Publicado'} el <time datetime="${car.publishedAt}">${fullDate(car.publishedAt)}</time></p>`;
 
+const newLabel = (car: Listing) => (car.isNew ? html`<span class="badge badge-new">Nuevo</span> ` : '');
 const badges = (car: Listing) => html`
   ${car.active ? '' : html`<span class="badge badge-gone">Ya no está publicado</span>`}
-  ${car.isNew ? html`<span class="badge badge-new">Nuevo</span>` : ''}
   ${priceDrop(car) ? html`<span class="badge badge-drop">Baja ${euros(priceDrop(car))}</span>` : ''}`;
 
 const price = (car: Listing) => html`
@@ -39,7 +39,7 @@ function titleLink(base: string, car: Listing) {
 }
 
 const card = (base: string, car: Listing) => html`
-  <article class="card${car.active ? '' : ' card-gone'}">
+  <article class="card${car.active ? '' : ' card-gone'}${car.isNew ? ' card-new' : ''}">
     <a class="photo" href="${base}coche/${car.id}" tabindex="-1" aria-hidden="true">
       ${safeUrl(car.photo) ? html`<img src="${safeUrl(car.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
       <span class="no-photo">Sin foto</span>
@@ -47,7 +47,7 @@ const card = (base: string, car: Listing) => html`
     <div class="badges">${badges(car)}</div>
     ${star(car)}
     <div class="info">
-      <h2>${titleLink(base, car)}</h2>
+      <h2>${newLabel(car)}${titleLink(base, car)}</h2>
       ${price(car)}
       ${dated(car)}
       <p class="facts">${car.year ?? (car.fit.ano.state === 'si' ? car.fit.ano.value : 'año por confirmar')} · ${kilometres(car.km)} · ${place(car)}</p>
@@ -143,7 +143,7 @@ export function carPage({ base, car, links, vehicle }: { base: string; car: List
     <header class="top top-car"><a class="back" href="${base}" data-back>${icon('atras')}Coches</a>${star(car)}</header>
     <article class="car">
       ${photos.length ? html`<div class="gallery" tabindex="0" aria-label="Fotos">${photos.map((url, i) => html`<img src="${url}" alt="Foto ${i + 1} de ${car.title}" loading="${i < 2 ? 'eager' : 'lazy'}" referrerpolicy="no-referrer">`)}</div>` : html`<p class="empty">El anuncio no tiene fotos.</p>`}
-      <div class="badges badges-inline">${badges(car)}</div>
+      <div class="badges badges-inline">${newLabel(car)}${badges(car)}</div>
       <h1>${car.title}</h1>
       ${price(car)}
       ${priceDrop(car) ? html`<p class="financed">Antes ${euros(car.previousPrice!)}. Bajó ${day(car.priceChangedAt!)}.</p>` : ''}

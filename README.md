@@ -6,6 +6,7 @@ Buscador diario de SUV eléctricos de segunda mano en Alicante y Murcia, para us
 - El **título** de un coche abre el anuncio original en otra pestaña. La **foto** y "Ver ficha" abren la ficha.
 - **Ficha**: enlaces a todos los anuncios del coche y lo que hay que preguntar al vendedor (batería, asientos, techo, precio al contado).
 - **Fecha**: la de publicación si el portal la da ("Publicado el…"). Si no, el día que apareció aquí ("Visto por primera vez el…").
+- **Nuevo**, en azul: el coche apareció por primera vez en la última búsqueda terminada, sea la diaria o "Buscar ahora". La marca se quita sola cuando termina la siguiente. El filtro "Nuevos" enseña solo esos.
 - **Buscar ahora**, en la lista y en el informe: empieza una búsqueda sin esperar a la de cada mañana. Tarda varios minutos y no revisa las fuentes. Solo puede haber una a la vez.
 - **Modelos, Preferencias y Avisos**: enseñan los criterios. Solo se cambian en los ficheros de `config/`.
 - **Informe**: qué portales se leyeron, cuáles fallaron y qué fuentes se han añadido. Si falla alguno de los activos, la lista avisa de que ese día está incompleta.

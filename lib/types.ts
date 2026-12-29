@@ -82,4 +82,6 @@ export interface RunSummary {
   priceDrops: number;
   gone: number;
   activeListings: number;
+  /** Mientras esta sea la última búsqueda, todos los coches guardados son nuevos. Solo lo pone la migración que estrenó la marca. */
+  allNew?: boolean;
 }
