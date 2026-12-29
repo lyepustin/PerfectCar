@@ -194,6 +194,10 @@ test('el aviso de lista incompleta va antes del título, y el botón de buscar d
 
     await search(false);
     assert.doesNotMatch(await open(''), /class="banner"/);
+
+    using.sources[1]!.activa = false;
+    await search(true);
+    assert.doesNotMatch(await open(''), /class="banner"/, 'un portal inactivo no cuenta');
   }
 });
 

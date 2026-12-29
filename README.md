@@ -8,7 +8,7 @@ Buscador diario de SUV eléctricos de segunda mano en Alicante y Murcia, para us
 - **Fecha**: la de publicación si el portal la da ("Publicado el…"). Si no, el día que apareció aquí ("Visto por primera vez el…").
 - **Buscar ahora**, en la lista y en el informe: empieza una búsqueda sin esperar a la de cada mañana. Tarda varios minutos y no revisa las fuentes. Solo puede haber una a la vez.
 - **Modelos, Preferencias y Avisos**: enseñan los criterios. Solo se cambian en los ficheros de `config/`.
-- **Informe**: qué portales se leyeron, cuáles fallaron y qué fuentes se han añadido. Si alguno falla, la lista avisa de que ese día está incompleta.
+- **Informe**: qué portales se leyeron, cuáles fallaron y qué fuentes se han añadido. Si falla alguno de los activos, la lista avisa de que ese día está incompleta.
 
 El precio financiado se enseña aparte y nunca cuenta como bueno. La app no contacta con vendedores.
 
@@ -46,7 +46,7 @@ Edita el fichero en GitHub y guarda en `main`. Al publicarse, los cambios se apl
 
 `npm run check-config` dice si hay algún error y en qué fichero.
 
-La búsqueda sale 30 minutos antes de la primera alarma. Después, el revisor prueba las webs candidatas. Si una se lee bien, la añade a `sources.yaml` en el disco del servidor y lo cuenta en el informe. Con `npm run review -- --write-config` lo escribe en `config/sources.yaml`.
+La búsqueda sale 30 minutos antes de la primera alarma. Después, el revisor vuelve a probar los portales inactivos que tienen adaptador, y el informe dice si alguno ya se puede leer: para usarlo hay que ponerlo activo en `config/sources.yaml`. También prueba las webs candidatas. Si una se lee bien, la añade a `sources.yaml` en el disco del servidor y lo cuenta en el informe. Con `npm run review -- --write-config` lo escribe en `config/sources.yaml`.
 
 ## Estado de los portales
 
@@ -56,10 +56,11 @@ Comprobado el 29/12/2026 desde un servidor en la nube; puede variar según desde
 | --- | --- |
 | Con coches que entraron en la lista | AutoScout24, Coches.net, Coches.com, Motor.es, Mercedes-Benz Certified |
 | Se leen, sin coches que entren ese día | OcasionPlus, Flexicar, Autohero, Crestanevada Alicante y Murcia, Carplus (la añade el revisor) |
-| Bloquean la lectura automática | Autocasion, AutoUncle, Milanuncios, Wallapop |
-| Pendientes, no se buscan | Audi (bloquea), HR Motor (su `robots.txt` no lo permite) |
+| Inactivos, no se buscan | Autocasion, AutoUncle, Milanuncios, Wallapop y Audi (bloquean la lectura automática), HR Motor (su `robots.txt` no lo permite) |
 
 La app se identifica, respeta `robots.txt`, va despacio y no intenta saltarse los bloqueos. Un portal que falla no afecta a los demás.
+
+Coches.net se lee con 25 segundos entre páginas, porque corta si se le piden seguidas. Solo eso tarda unos 4 minutos.
 
 ## Publicar en Render
 
