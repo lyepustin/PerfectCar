@@ -19,7 +19,7 @@ const price = (car: Listing) => html`
     <strong>${car.priceCash === null ? 'Precio por confirmar' : euros(car.priceCash)}</strong>
     <span>${car.priceCash === null ? '' : car.priceCashConfirmed ? 'al contado' : 'sin aclarar si es al contado'}</span>
   </p>
-  ${car.priceFinanced ? html`<p class="financed">${euros(car.priceFinanced)} si lo financias</p>` : ''}`;
+  ${car.priceFinanced && car.priceFinanced !== car.priceCash ? html`<p class="financed">${euros(car.priceFinanced)} si lo financias</p>` : ''}`;
 
 const measures = (car: Listing) => html`
   <dl class="measures">

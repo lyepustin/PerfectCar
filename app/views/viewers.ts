@@ -40,7 +40,7 @@ export function preferencesPage({ preferences: p }: Config) {
   return html`<header class="top"><h1>Preferencias</h1><p>Lo que enciende cada icono</p></header>
     <section class="panel"><ul class="criteria">${rows.map(([key, label, value]) => html`<li><span class="fit fit-si">${icon(key)}</span><span class="criterion">${label}<small>${value}</small></span></li>`)}</ul></section>
     <section class="panel"><h2>Para entrar en la lista</h2><p>Eléctrico, de ${p.filtros.ano_minimo} o posterior y de un modelo buscado.${p.filtros.solo_zona ? ` Tiene que estar en las provincias de ${joined(p.zona.provincias)}.` : ''}</p></section>
-    <section class="panel"><h2>Para contar en el aviso</h2><p>Tiene que cumplir: ${joined(p.cumple_si.map((key) => LABELS[key].toLowerCase()))}.</p></section>
+    <section class="panel"><h2>Para contar en el aviso</h2><p>Tiene que cumplir: ${joined(p.cumple_si.map((key) => (key === 'zona' ? LABELS[key] : LABELS[key].toLowerCase())))}.</p></section>
     <section class="panel legend"><h2>Colores</h2>
       <p><span class="fit fit-si">${icon('altura')}</span>Cumple</p><p><span class="fit fit-no">${icon('altura')}</span>No cumple</p><p><span class="fit fit-por_confirmar">${icon('altura')}</span>Falta confirmarlo</p></section>
     ${readOnly('preferences.yaml')}`;

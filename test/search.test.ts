@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { countListings, getListing, isRunning, lastRun, listListings, setFavorite } from '../app/data.ts';
+import type { Config } from '../lib/config.ts';
+import { openDb, type Db } from '../lib/db.ts';
+import type { Ad } from '../lib/types.ts';
+import { runSearch } from '../worker/search.ts';
+import { refreshAll } from '../worker/store.ts';
+import { ad, configWith, fakeAdapter, noHttp } from './helpers.ts';
+
+const DAY = 86_400_000;
+const START = Date.parse('2026-12-29T07:00:00Z');
+
+/** Un buscador con portales de mentira: "stock" es lo que enseña cada uno ese día. */
+function setup(...ids: string[]) {
+  const db = openDb(':memory:');
+  const config = configWith(...ids);
+  const search = (day: number, stock: Record<string, Ad[] | string>, using: Config = config) => runSearch(db, using, {
+    http: noHttp, now: () => new Date(START + day * DAY),
+    adapters: Object.fromEntries(ids.map((id) => [id, fakeAdapter(() => {
+      const ads = stock[id] ?? [];
+      return typeof ads === 'string' ? { ads: [], pages: 0, complete: false, error: ads, blocked: true } : { ads };
+    })])),
+  });
+  return { db, config, search };
+}
+const titles = (db: Db, view: Parameters<typeof listListings>[1] = 'todos') => listListings(db, view, 1).map((car) => car.km);
+
+test('la primera búsqueda no cuenta como novedad y la lista va de más nuevo a más antiguo', async () => {
+  const { db, search } = setup('uno');
+  const old = ad({ externalId: 'a', km: 10_000, publishedAt: '2026-12-01T00:00:00.000Z' });
+  const recent = ad({ externalId: 'b', km: 20_000, publishedAt: '2026-12-28T00:00:00.000Z' });
+  await search(0, { uno: [old, recent] });
+  assert.deepEqual(titles(db), [20_000, 10_000]);
+  assert.equal(countListings(db).nuevos, 0);
+  await search(1, { uno: [old, recent, ad({ externalId: 'c', km: 30_000, publishedAt: '2026-12-15T00:00:00.000Z' })] });
+  assert.deepEqual(titles(db), [20_000, 30_000, 10_000]);
+  assert.deepEqual(titles(db, 'nuevos'), [30_000]);
+});
+
+test('lo de fuera de la zona se cuenta como descartado y no entra', async () => {
+  const { db, search } = setup('uno');
+  const summary = await search(0, { uno: [ad(), ad({ externalId: 'm', city: 'Madrid', province: 'Madrid' }), ad({ externalId: 'g', city: 'Granollers', province: null })] });
+  assert.equal(countListings(db).todos, 1);
+  assert.deepEqual(summary.sources[0]!.rejected, { 'fuera de la zona': 1, 'sin ubicación clara': 1 });
+});
+
+test('un coche en dos portales sale una vez, con los dos enlaces', async () => {
+  const { db, search } = setup('uno', 'dos');
+  await search(0, { uno: [ad()], dos: [ad({ externalId: 'z', url: 'https://dos.example/z', km: 30_050, priceCash: 33_200 })] });
+  const [car] = listListings(db, 'todos', 1);
+  assert.equal(countListings(db).todos, 1);
+  assert.deepEqual(getListing(db, car!.id)!.links.map((link) => link.portal), ['uno', 'dos']);
+});
+
+test('no junta coches distintos que se parecen', async () => {
+  const { db, search } = setup('uno', 'dos');
+  await search(0, {
+    uno: [ad({ externalId: 'a', km: 10 }), ad({ externalId: 'b', km: 10 }), ad({ externalId: 'c', km: 50_000 })],
+    dos: [ad({ externalId: 'd', km: 50_000, priceCash: 27_000 }), ad({ externalId: 'e', km: 52_000 })],
+  });
+  assert.equal(countListings(db).todos, 5);
+});
+
+test('un precio financiado no pasa por precio al contado', async () => {
+  const { db, search } = setup('uno');
+  await search(0, { uno: [ad({ priceCash: 36_500, priceFinanced: 33_000 })] });
+  const [car] = listListings(db, 'todos', 1);
+  assert.deepEqual([car!.priceCash, car!.fit.precio.state, car!.meets], [36_500, 'no', false]);
+});
+
+test('guarda la bajada de precio', async () => {
+  const { db, search } = setup('uno');
+  await search(0, { uno: [ad()] });
+  const summary = await search(1, { uno: [ad({ priceCash: 31_000 })] });
+  const [car] = listListings(db, 'todos', 1);
+  assert.deepEqual([summary.priceDrops, car!.priceCash, car!.previousPrice], [1, 31_000, 33_000]);
+});
+
+test('si un portal falla, el resto sigue y sus coches no desaparecen', async () => {
+  const { db, search } = setup('uno', 'dos');
+  const other = ad({ externalId: 'z', km: 60_000 });
+  await search(0, { uno: [ad()], dos: [other] });
+  const summary = await search(1, { uno: 'bloquea la lectura automática (HTTP 403)', dos: [other] });
+  assert.equal(countListings(db).todos, 2);
+  assert.equal(lastRun(db)!.status, 'incompleta');
+  assert.deepEqual(summary.sources.map((s) => s.status), ['bloqueada', 'ok']);
+  await search(2, { uno: 'x', dos: 'x' });
+  assert.equal(lastRun(db)!.status, 'error');
+  assert.equal(isRunning(db), false);
+});
+
+test('un anuncio que ya no está se retira, sigue en favoritos y vuelve si reaparece', async () => {
+  const { db, search } = setup('uno');
+  const other = ad({ externalId: 'z', km: 60_000 });
+  await search(0, { uno: [ad(), other] });
+  const { id } = listListings(db, 'todos', 1).find((car) => car.km === 30_000)!;
+  setFavorite(db, id, true);
+  await search(1, { uno: [other] });
+  assert.deepEqual([titles(db), titles(db, 'favoritos'), titles(db, 'retirados')], [[60_000], [30_000], [30_000]]);
+  await search(2, { uno: [other, ad({ externalId: 'republicado' })] });
+  assert.equal(listListings(db, 'favoritos', 1)[0]!.active, true);
+  assert.equal(countListings(db).todos, 2);
+});
+
+test('un listado que se queda vacío de golpe se trata como fallo', async () => {
+  const { db, search } = setup('uno');
+  await search(0, { uno: [1, 2, 3].map((n) => ad({ externalId: String(n), km: n * 10_000 })) });
+  const summary = await search(1, { uno: [] });
+  assert.equal(summary.sources[0]!.status, 'error');
+  assert.equal(countListings(db).todos, 3);
+});
+
+test('cambiar los criterios se nota en lo que ya estaba guardado', async () => {
+  const { db, config, search } = setup('uno');
+  await search(0, { uno: [ad(), ad({ externalId: 'q', make: 'Audi', model: 'Q4 e-tron', title: 'Audi Q4 40 e-tron', km: 9_000 })] });
+  const now = new Date(START).toISOString();
+  refreshAll(db, { ...config, vehicles: config.vehicles.filter((v) => v.id !== 'audi-q4') }, now);
+  assert.deepEqual(titles(db), [30_000]);
+  refreshAll(db, { ...config, preferences: { ...config.preferences, encaje: { ...config.preferences.encaje, precio_contado_hasta_eur: 30_000 } } }, now);
+  assert.equal(countListings(db).cumplen, 0);
+});

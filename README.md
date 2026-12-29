@@ -1,2 +1,94 @@
 # PerfectCar
-Agent-based search tool for second-hand car websites based on specific criteria
+
+Buscador diario de SUV eléctricos de segunda mano en Alicante y Murcia, para uso familiar. Cada mañana lee los portales, junta los anuncios repetidos, descarta lo que no encaja y avisa al móvil. La lista y los favoritos son los mismos para toda la familia.
+
+- **Coches**: del anuncio más reciente al más antiguo, con precio, km, distancia a casa, medidas e iconos. Icono en color: cumple. En gris: no cumple o falta confirmarlo.
+- **Ficha**: enlaces a los anuncios originales y lo que hay que preguntar al vendedor (batería, ACC, bomba de calor, precio al contado).
+- **Modelos, Preferencias y Avisos**: enseñan los criterios. Solo se cambian en los ficheros de `config/`.
+- **Informe**: qué portales se leyeron, cuáles fallaron y qué fuentes se han añadido. Si alguno falla, la lista avisa de que ese día está incompleta.
+
+El precio financiado se enseña aparte y nunca cuenta como bueno. La app no contacta con vendedores.
+
+## El enlace secreto
+
+No hay usuarios ni contraseñas. La app se abre solo en `https://<tu-servicio>/f/<código>/`; en cualquier otra dirección sale una página genérica. Los buscadores tienen prohibido indexarla.
+
+- El código vive en la variable `ACCESS_CODE` del servidor. **No lo escribas en este repositorio, que es público**, ni en issues o capturas.
+- Quien tenga el enlace puede ver la lista y tocar los favoritos. Compártelo solo con la familia.
+- **Para cambiarlo**: genera otro con `npm run new-code`, ponlo en `ACCESS_CODE` y reinicia. El enlace viejo deja de funcionar y los móviles antiguos dejan de recibir avisos. Los coches y los favoritos se conservan. Hay que volver a instalar la app con el enlace nuevo.
+
+## Instalar en el iPhone
+
+Hace falta iOS 16.4 o posterior.
+
+1. Abre el enlace secreto en Safari.
+2. Toca Compartir y luego "Añadir a pantalla de inicio".
+3. Abre PerfectCar desde el icono nuevo, no desde Safari.
+4. Entra en "Avisos", toca "Activar avisos" y acepta el permiso.
+5. Toca "Enviar una prueba" para comprobarlo.
+
+Cada móvil se activa por separado. En Android es igual desde Chrome.
+
+## Cambiar los criterios
+
+Edita el fichero en GitHub y guarda en `main`. Al publicarse, los cambios se aplican también a los coches ya guardados.
+
+| Fichero | Qué contiene |
+| --- | --- |
+| `config/vehicles.yaml` | Modelos que se buscan, nombres, variantes excluidas y medidas de ficha |
+| `config/preferences.yaml` | Umbrales, colores, zona, punto de casa y radio, y qué iconos hacen falta para "cumplir" |
+| `config/notifications.yaml` | Alarmas: hora, días y qué hacer si no hay novedades |
+| `config/sources.yaml` | Portales, y si están activos o pendientes |
+| `config/source-candidates.yaml` | Webs que el revisor probará por su cuenta |
+
+`npm run check-config` dice si hay algún error y en qué fichero.
+
+La búsqueda sale 30 minutos antes de la primera alarma. Después, el revisor prueba las webs candidatas. Si una se lee bien, la añade a `sources.yaml` en el disco del servidor y lo cuenta en el informe. Con `npm run review -- --write-config` lo escribe en `config/sources.yaml`.
+
+## Estado de los portales
+
+Comprobado el 29/12/2026 desde un servidor en la nube; puede variar según desde dónde se lea.
+
+| Estado | Portales |
+| --- | --- |
+| Con coches que entraron en la lista | AutoScout24, Coches.net, Coches.com, Motor.es, Mercedes-Benz Certified |
+| Se leen, sin coches que entren ese día | OcasionPlus, Flexicar, Autohero, Crestanevada Alicante y Murcia, Carplus (la añade el revisor) |
+| Bloquean la lectura automática | Autocasion, AutoUncle, Milanuncios, Wallapop |
+| Pendientes, no se buscan | Audi (bloquea), HR Motor (su `robots.txt` no lo permite) |
+
+La app se identifica, respeta `robots.txt`, va despacio y no intenta saltarse los bloqueos. Un portal que falla no afecta a los demás.
+
+## Publicar en Render
+
+[`render.yaml`](render.yaml) define un único servicio con un disco de 1 GB. Necesita un plan de pago porque el gratuito no permite disco. Render enseña el precio antes de confirmar.
+
+1. En tu ordenador, genera el código con `npm run new-code` y guárdalo en tu gestor de contraseñas.
+2. Crea una cuenta en [render.com](https://render.com), añade un método de pago y conecta GitHub con acceso a este repositorio.
+3. Pulsa **New > Blueprint** y elige el repositorio y la rama `main`.
+4. Cuando pida `ACCESS_CODE`, pega el código. Es el único secreto necesario.
+5. Revisa el precio y pulsa **Deploy Blueprint**.
+6. Abre `https://<tu-servicio>.onrender.com/f/<código>/`. La primera búsqueda empieza sola y tarda un par de minutos.
+
+Las claves de los avisos se crean solas en el disco. Si se pierde el disco, se pierden los favoritos y hay que volver a activar los avisos.
+
+## Usarla en local
+
+Con Node 24:
+
+```bash
+npm ci
+cp .env.example .env
+npm run new-code     # pega el resultado en ACCESS_CODE, dentro de .env
+npm run dev          # http://localhost:3000/f/<código>/
+```
+
+| Orden | Qué hace |
+| --- | --- |
+| `npm run search` | Búsqueda completa ahora |
+| `npm run review` | Revisa las fuentes y prueba las candidatas |
+| `npm run alarms:test` | Manda un aviso de prueba a los móviles activados |
+| `npm test` y `npm run typecheck` | Comprobaciones, sin red |
+
+## Datos de terceros
+
+Las distancias son en línea recta y usan códigos postales y localidades de [GeoNames](https://www.geonames.org/), con licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `scripts/build-places.ts` genera el fichero, recortado a Alicante y Murcia.

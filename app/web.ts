@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 import { sameCode } from '../lib/access.ts';
 import type { Config } from '../lib/config.ts';
@@ -119,6 +120,7 @@ export function createWeb({ db, code, push, loadConfig }: WebOptions) {
   app.route('/f/:code', family);
   app.notFound((c) => generic(c, 404));
   app.onError((error, c) => {
+    if (error instanceof HTTPException) return error.getResponse();
     // Sin la dirección de la petición: lleva el código secreto.
     console.error(`Error al servir una página: ${error.message}`);
     return generic(c, 500);
