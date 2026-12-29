@@ -39,7 +39,7 @@ function titleLink(base: string, car: Listing) {
 }
 
 const card = (base: string, car: Listing) => html`
-  <article class="card${car.active ? '' : ' card-gone'}${car.isNew ? ' card-new' : ''}">
+  <article class="card${car.active ? '' : ' card-gone'}${car.isNew ? ' card-new' : ''}"${car.isNew ? html` data-new="${car.id}"` : ''}>
     <a class="photo" href="${base}coche/${car.id}" tabindex="-1" aria-hidden="true">
       ${safeUrl(car.photo) ? html`<img src="${safeUrl(car.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ''}
       <span class="no-photo">Sin foto</span>
@@ -79,7 +79,7 @@ function listUrl(base: string, view: View, sort: Sort, page = 1): string {
 const EMPTY: Record<View, string> = {
   todos: 'Aún no hay coches. La primera búsqueda tarda unos minutos.',
   cumplen: 'Ahora mismo ningún coche cumple todas las condiciones.',
-  nuevos: 'En la última búsqueda no apareció ningún coche nuevo.',
+  nuevos: 'No queda ningún coche nuevo sin abrir.',
   cerca: 'Ahora mismo no hay coches cerca de casa.',
   favoritos: 'Aún no hay favoritos. Toca la estrella de un coche para guardarlo aquí. Los veis todos.',
   retirados: 'Todavía no se ha retirado ningún anuncio.',
@@ -95,7 +95,7 @@ function filters(base: string, view: View, sort: Sort, counts: Record<View, numb
   return html`<details class="filters">
       <summary><span class="filters-text"><span>${chip ? 'Filtrar y ordenar' : 'Ordenar'}</span> <small>${chip ? `${chip.label} · ${sortLabel}` : sortLabel}</small></span>${icon('abajo')}</summary>
       ${chip ? html`<nav class="chips" aria-label="Filtros">${CHIPS.map((item) => html`
-        <a href="${listUrl(base, item.view, sort)}" ${item.view === view ? html`aria-current="true"` : ''}>${item.label} <b>${counts[item.view]}</b></a>`)}</nav>` : ''}
+        <a href="${listUrl(base, item.view, sort)}" ${item.view === view ? html`aria-current="true"` : ''}>${item.label} <b data-count="${item.view}">${counts[item.view]}</b></a>`)}</nav>` : ''}
       <nav class="sorts" aria-label="Ordenar"><span>Ordenar por</span><div>${SORT_LABELS.map((item) => html`
         <a href="${listUrl(base, view, item.sort)}" ${item.sort === sort ? html`aria-current="true"` : ''}>${item.label}</a>`)}</div></nav>
     </details>`;
@@ -141,9 +141,9 @@ export function carPage({ base, car, links, vehicle }: { base: string; car: List
   const places = new Set(links.filter((link) => link.active).map((link) => link.city));
   return html`
     <header class="top top-car"><a class="back" href="${base}" data-back>${icon('atras')}Coches</a>${star(car)}</header>
-    <article class="car">
+    <article class="car" data-car="${car.id}">
       ${photos.length ? html`<div class="gallery" tabindex="0" aria-label="Fotos">${photos.map((url, i) => html`<img src="${url}" alt="Foto ${i + 1} de ${car.title}" loading="${i < 2 ? 'eager' : 'lazy'}" referrerpolicy="no-referrer">`)}</div>` : html`<p class="empty">El anuncio no tiene fotos.</p>`}
-      <div class="badges badges-inline">${newLabel(car)}${badges(car)}</div>
+      <div class="badges badges-inline">${badges(car)}</div>
       <h1>${car.title}</h1>
       ${price(car)}
       ${priceDrop(car) ? html`<p class="financed">Antes ${euros(car.previousPrice!)}. Bajó ${day(car.priceChangedAt!)}.</p>` : ''}

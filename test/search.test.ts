@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { countListings, getListing, lastRun, listListings, PAGE_SIZE, setFavorite, type Sort } from '../app/data.ts';
+import { countListings, getListing, lastRun, listListings, markOpened, PAGE_SIZE, setFavorite, type Sort } from '../app/data.ts';
 import type { Config } from '../lib/config.ts';
 import { openDb, type Db } from '../lib/db.ts';
 import type { Ad } from '../lib/types.ts';
@@ -66,6 +66,39 @@ test('la marca "Nuevo" dura hasta la siguiente búsqueda terminada, aunque sea d
   await search(2, { uno: [a!, b!] });
   await search(3, { uno: [a!, b!, c!, d!] });
   check(40_000);
+});
+
+test('un coche abierto deja de ser nuevo y no vuelve a serlo; los demás, hasta la siguiente búsqueda', async () => {
+  const dir = tempDir();
+  const db = openDb(dir);
+  const search = (day: number, ...kms: number[]) => runSearch(db, configWith('uno'), {
+    http: noHttp, now: () => new Date(START + day * DAY), adapters: { uno: fakeAdapter(() => ({ ads: kms.map((km) => ad({ externalId: String(km), km })) })) },
+  });
+  const check = (using: Db, ...expected: number[]) => {
+    assert.deepEqual(listListings(using, 'todos', 1).filter((car) => car.isNew).map((car) => car.km).sort(), expected);
+    assert.deepEqual(titles(using, 'nuevos').sort(), expected);
+    assert.equal(countListings(using).nuevos, expected.length);
+  };
+  const idOf = (km: number) => listListings(db, 'todos', 1).find((car) => car.km === km)!.id;
+  await search(0, 10_000);
+  await search(1, 10_000, 20_000, 30_000);
+  check(db, 20_000, 30_000);
+  const opened = idOf(20_000);
+  assert.equal(markOpened(db, opened), true);
+  assert.equal(markOpened(db, idOf(10_000)), true);
+  assert.equal(markOpened(db, 99), false);
+  check(db, 30_000);
+
+  const again = openDb(dir);
+  check(again, 30_000);
+  again.close();
+
+  await search(2, 10_000, 30_000, 40_000);
+  check(db, 40_000);
+  await search(3, 10_000, 20_000, 30_000, 40_000);
+  assert.equal(idOf(20_000), opened);
+  check(db);
+  db.close();
 });
 
 test('al estrenar la marca, todo lo guardado es nuevo hasta la siguiente búsqueda, y solo una vez', async () => {
