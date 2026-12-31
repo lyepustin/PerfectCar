@@ -2,7 +2,7 @@
 
 Buscador diario de SUV eléctricos de segunda mano en Alicante y Murcia, para uso familiar. Cada mañana lee los portales, junta los anuncios repetidos, descarta lo que no encaja y avisa al móvil. La lista y los favoritos son los mismos para toda la familia.
 
-- **Coches**: 20 por página, con precio, fecha, km, distancia a casa, medidas e iconos. Se ordenan por más reciente, precio, cercanía o más preferencias (más iconos en color). Icono en color: cumple. En gris: no cumple o falta confirmarlo.
+- **Coches**: 20 por página, con precio, fecha, km, distancia a casa, medidas e iconos. Se ordenan por más reciente, precio, cercanía o más preferencias (más iconos en color). Icono en color: cumple. En gris: no cumple o falta confirmarlo. En Filtrar y ordenar se pueden dejar todos los modelos, ninguno, uno o varios; la lista sale de `config/vehicles.yaml`.
 - El **título** de un coche abre el anuncio original en otra pestaña. La **foto** y "Ver ficha" abren la ficha.
 - **Ficha**: enlaces a todos los anuncios del coche y lo que hay que preguntar al vendedor (batería, asientos, techo, precio al contado).
 - **Fecha**: la de publicación si el portal la da ("Publicado el…"). Si no, el día que apareció aquí ("Visto por primera vez el…").
