@@ -110,6 +110,12 @@ export function countListings(db: Db, models: Models = null): Record<View, numbe
   ])) as Record<View, number>;
 }
 
+/** Coches de cada modelo con el filtro de la lista, sin mirar qué modelos hay elegidos. */
+export function countByModel(db: Db, view: View): Record<string, number> {
+  return Object.fromEntries(db.prepare(`SELECT model_id, COUNT(*) AS n FROM listings WHERE ${FILTERS[view]} GROUP BY model_id`).all()
+    .map((row) => [String(row.model_id), Number(row.n)]));
+}
+
 export function getListing(db: Db, id: number): { listing: Listing; links: Link[] } | null {
   const row = db.prepare(`SELECT ${COLUMNS} FROM listings WHERE id = ?`).get(id);
   if (!row) return null;

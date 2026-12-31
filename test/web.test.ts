@@ -378,7 +378,7 @@ test('se puede dejar todos, ninguno, uno o varios modelos, y la elección sigue 
   assert.deepEqual(titlesIn(one), ['Toyota bZ4X']);
   assert.match(one, /Toyota bZ4X · Todos · Más reciente/);
   assert.match(one, /data-count="todos">1/);
-  assert.match(modelNav(one), /aria-current="true">Toyota bZ4X/);
+  assert.match(modelNav(one), /aria-current="true">Toyota bZ4X <b data-count-model="toyota-bz4x">1<\/b>/);
   assert.deepEqual(titlesIn(one), ['Toyota bZ4X']);
 
   const several = await open('?modelo=audi-q4&modelo=tesla-model-y');
@@ -425,6 +425,73 @@ test('los recuentos de Todos, Cumplen, Nuevos y Cerca siguen los modelos elegido
   assert.equal(count(onlyEqb, 'cerca') + count(await open('?modelo=audi-q4'), 'cerca') + count(await open('?modelo=toyota-bz4x'), 'cerca'), count(all, 'cerca'));
   assert.deepEqual(JSON.parse(await open('api/nuevos?modelo=mercedes-eqb')).length, 1);
   assert.deepEqual(JSON.parse(await open('api/nuevos?modelos=ninguno')), []);
+});
+
+const modelCount = (body: string, id: string) => Number(modelNav(body).match(new RegExp(`data-count-model="${id}">(\\d+)`))![1]);
+const viewCount = (body: string, view: string) => Number(body.match(new RegExp(`data-count="${view}">(\\d+)`))![1]);
+const modelCountsOf = (body: string) => Object.fromEntries(config.vehicles.map((vehicle) => [vehicle.id, modelCount(body, vehicle.id)]));
+
+test('junto a cada modelo se ve cuántos hay con el filtro de la lista, antes de elegir modelos', async () => {
+  const own = openDb(':memory:');
+  const first = [
+    eqb({ city: 'Elche', province: 'Alicante' }),
+    eqb({ externalId: 'e2', km: 41_000, city: 'Elche', province: 'Alicante' }),
+    q4({ externalId: 'q1', km: 42_000, city: 'Lorca', province: 'Murcia' }),
+    q4({ externalId: 'q2', km: 43_000, city: 'Elche', province: 'Alicante', priceCash: 40_000 }),
+    modelY({ externalId: 'y1', km: 44_000, city: 'Elche', province: 'Alicante' }),
+  ];
+  const search = (at: string, ads: Ad[]) => runSearch(own, config, { http: noHttp, now: () => new Date(at), adapters: { uno: fakeAdapter(() => ({ ads })) } });
+  await search('2026-12-28T07:00:00Z', first);
+  await search('2026-12-29T07:00:00Z', [...first, bz4x({ externalId: 'b1', km: 45_000, city: 'Elche', province: 'Alicante' })]);
+  const app = createWeb({ db: own, code, push: createPush({ db: own, dataDir: tempDir(), fingerprint: 'h' }), loadConfig: () => config, searchNow: () => 'iniciada' });
+  const open = async (path: string) => (await app.request(`/f/${code}/${path}`)).text();
+
+  const todos = await open('');
+  assert.equal(modelCount(todos, 'mercedes-eqb'), 2);
+  assert.equal(modelCount(todos, 'audi-q4'), 2);
+  assert.equal(modelCount(todos, 'tesla-model-y'), 1);
+  assert.equal(modelCount(todos, 'toyota-bz4x'), 1);
+  assert.equal(modelCount(todos, 'skoda-enyaq'), 0);
+  assert.match(modelNav(todos), /href="[^"]*modelo=skoda-enyaq"[^>]*>Škoda Enyaq SUV <b data-count-model="skoda-enyaq">0<\/b>/);
+  assert.equal(Object.values(modelCountsOf(todos)).reduce((sum, n) => sum + n, 0), viewCount(todos, 'todos'));
+
+  const cumplen = await open('?ver=cumplen');
+  assert.equal(modelCount(cumplen, 'mercedes-eqb'), 2);
+  assert.equal(modelCount(cumplen, 'audi-q4'), 0, 'Lorca queda lejos y el Q4 caro no cumple');
+  assert.equal(modelCount(cumplen, 'tesla-model-y'), 1);
+  assert.equal(modelCount(cumplen, 'toyota-bz4x'), 1);
+  assert.equal(Object.values(modelCountsOf(cumplen)).reduce((sum, n) => sum + n, 0), viewCount(cumplen, 'cumplen'));
+
+  const nuevos = await open('?ver=nuevos');
+  assert.equal(modelCount(nuevos, 'toyota-bz4x'), 1);
+  assert.equal(modelCount(nuevos, 'mercedes-eqb'), 0);
+  assert.equal(modelCount(nuevos, 'audi-q4'), 0);
+  assert.equal(Object.values(modelCountsOf(nuevos)).reduce((sum, n) => sum + n, 0), viewCount(nuevos, 'nuevos'));
+
+  const cerca = await open('?ver=cerca');
+  assert.equal(modelCount(cerca, 'mercedes-eqb'), 2);
+  assert.equal(modelCount(cerca, 'audi-q4'), 1, 'el Q4 de Lorca no está cerca');
+  assert.equal(modelCount(cerca, 'tesla-model-y'), 1);
+  assert.equal(Object.values(modelCountsOf(cerca)).reduce((sum, n) => sum + n, 0), viewCount(cerca, 'cerca'));
+
+  const several = await open('?modelo=mercedes-eqb&modelo=toyota-bz4x');
+  assert.deepEqual(modelCountsOf(several), modelCountsOf(todos));
+  assert.equal(viewCount(several, 'todos'), 3);
+  const severalCumplen = await open('?ver=cumplen&modelo=audi-q4&modelo=tesla-model-y');
+  assert.deepEqual(modelCountsOf(severalCumplen), modelCountsOf(cumplen));
+  const severalNuevos = await open('?ver=nuevos&modelo=mercedes-eqb&modelo=audi-q4');
+  assert.deepEqual(modelCountsOf(severalNuevos), modelCountsOf(nuevos));
+  const severalCerca = await open('?ver=cerca&modelo=audi-q4');
+  assert.deepEqual(modelCountsOf(severalCerca), modelCountsOf(cerca));
+
+  const none = await open('?modelos=ninguno');
+  assert.deepEqual(modelCountsOf(none), modelCountsOf(todos));
+  assert.equal(viewCount(none, 'todos'), 0);
+
+  const zero = await open('?modelo=skoda-enyaq');
+  assert.doesNotMatch(zero, /<article/);
+  assert.match(modelNav(zero), /aria-current="true">Škoda Enyaq SUV <b data-count-model="skoda-enyaq">0<\/b>/);
+  assert.equal(modelCount(zero, 'mercedes-eqb'), 2);
 });
 
 test('en favoritos el botón plegado es solo para ordenar', async () => {

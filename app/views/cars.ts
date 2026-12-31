@@ -113,7 +113,7 @@ const TITLES: Partial<Record<View, string>> = { favoritos: 'Favoritos', retirado
 const banner = (base: string, text: string) => html`<a class="banner" href="${base}informe">${text}</a>`;
 
 /** Plegado al cargar: el resumen dice qué hay elegido sin tener que abrirlo. */
-function filters(base: string, view: View, sort: Sort, counts: Record<View, number>, models: Models, vehicles: Vehicle[]) {
+function filters(base: string, view: View, sort: Sort, counts: Record<View, number>, models: Models, vehicles: Vehicle[], modelCounts: Record<string, number>) {
   const chip = CHIPS.find((item) => item.view === view);
   const sortLabel = SORT_LABELS.find((item) => item.sort === sort)!.label;
   const chosen = modelsSummary(models, vehicles);
@@ -127,16 +127,16 @@ function filters(base: string, view: View, sort: Sort, counts: Record<View, numb
       <nav class="chips models" aria-label="Modelos">
         <a href="${listUrl(base, view, sort)}" ${models === null ? html`aria-current="true"` : ''}>Todos los modelos</a>
         <a href="${listUrl(base, view, sort, 1, [])}" ${models !== null && !models.length ? html`aria-current="true"` : ''}>Ninguno</a>
-        ${vehicles.map((vehicle) => html`<a href="${listUrl(base, view, sort, 1, afterTap(models, vehicle.id, known))}" ${on(vehicle.id) ? html`aria-current="true"` : ''}>${modelName(vehicle)}</a>`)}
+        ${vehicles.map((vehicle) => html`<a href="${listUrl(base, view, sort, 1, afterTap(models, vehicle.id, known))}" ${on(vehicle.id) ? html`aria-current="true"` : ''}>${modelName(vehicle)} <b data-count-model="${vehicle.id}">${modelCounts[vehicle.id] ?? 0}</b></a>`)}
       </nav>` : ''}
       <nav class="sorts" aria-label="Ordenar"><span>Ordenar por</span><div>${SORT_LABELS.map((item) => html`
         <a href="${listUrl(base, view, sort === item.sort ? sort : item.sort, 1, models)}" ${item.sort === sort ? html`aria-current="true"` : ''}>${item.label}</a>`)}</div></nav>
     </details>`;
 }
 
-interface ListProps { base: string; view: View; sort: Sort; page: number; pages: number; cars: Listing[]; counts: Record<View, number>; run: Run | null; running: boolean; models: Models; vehicles: Vehicle[] }
+interface ListProps { base: string; view: View; sort: Sort; page: number; pages: number; cars: Listing[]; counts: Record<View, number>; run: Run | null; running: boolean; models: Models; vehicles: Vehicle[]; modelCounts: Record<string, number> }
 
-export function listPage({ base, view, sort, page, pages, cars, counts, run, running, models, vehicles }: ListProps) {
+export function listPage({ base, view, sort, page, pages, cars, counts, run, running, models, vehicles, modelCounts }: ListProps) {
   const failed = run?.summary?.sources.filter((source) => source.status !== 'ok') ?? [];
   const isMain = !TITLES[view];
   const empty = models !== null && !models.length ? 'No hay ningún modelo elegido.'
@@ -150,7 +150,7 @@ export function listPage({ base, view, sort, page, pages, cars, counts, run, run
       <p>${run?.finishedAt ? `Última búsqueda: ${day(run.finishedAt)} a las ${clock(run.finishedAt)}` : ''}</p>
       ${isMain ? searchBox(running, listUrl(base, view, sort, 1, models)) : ''}
     </header>
-    ${isMain || counts[view] > 1 ? filters(base, view, sort, counts, models, vehicles) : ''}
+    ${isMain || counts[view] > 1 ? filters(base, view, sort, counts, models, vehicles, modelCounts) : ''}
     ${cars.length ? html`<div class="cards">${cars.map((car) => card(base, car))}</div>` : html`<p class="empty">${empty}</p>`}
     ${pages > 1 ? html`<nav class="pages" aria-label="Páginas">
       ${page > 1 ? html`<a class="button" rel="prev" href="${listUrl(base, view, sort, page - 1, models)}">Anterior</a>` : html`<span></span>`}

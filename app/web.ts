@@ -10,7 +10,7 @@ import type { Db } from '../lib/db.ts';
 import { subscriptionSchema, type Push } from '../worker/push.ts';
 import type { SearchRequest } from '../worker/scheduler.ts';
 import { isRunning } from '../worker/search.ts';
-import { countListings, favoriteIds, getListing, lastRun, latestChecks, listListings, markOpened, nearbySellers, newIds, PAGE_SIZE, parseModels, setFavorite, SORTS, VIEWS, type Models, type View } from './data.ts';
+import { countByModel, countListings, favoriteIds, getListing, lastRun, latestChecks, listListings, markOpened, nearbySellers, newIds, PAGE_SIZE, parseModels, setFavorite, SORTS, VIEWS, type Models, type View } from './data.ts';
 import { carPage, listPage } from './views/cars.ts';
 import { genericPage, layout, type Html, type Tab } from './views/layout.ts';
 import { alarmsPage, preferencesPage, reportPage, vehiclesPage } from './views/viewers.ts';
@@ -76,10 +76,11 @@ export function createWeb({ db, code, push, loadConfig, searchNow, basePath = ''
     const models = view === 'favoritos' ? null : modelsOf(c);
     const vehicles = loadConfig().vehicles;
     const counts = countListings(db, models);
+    const modelCounts = countByModel(db, view);
     const sort = SORTS.find((name) => name === c.req.query('orden')) ?? 'reciente';
     const pages = Math.max(1, Math.ceil(counts[view] / PAGE_SIZE));
     const number = Math.max(1, Math.min(pages, Number.parseInt(c.req.query('p') ?? '1', 10) || 1));
-    const props = { base, view, sort, page: number, pages, cars: listListings(db, view, number, sort, models), counts, run: lastRun(db), running: isRunning(db), models, vehicles };
+    const props = { base, view, sort, page: number, pages, cars: listListings(db, view, number, sort, models), counts, run: lastRun(db), running: isRunning(db), models, vehicles, modelCounts };
     return page(c, view === 'favoritos' ? 'Favoritos' : 'Coches', view === 'favoritos' ? 'favoritos' : 'coches', listPage(props));
   };
   // Fuera de "family" porque Hono distingue la barra final y ahí se perdería.
