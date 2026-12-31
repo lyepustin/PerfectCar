@@ -170,3 +170,20 @@ modelos:
       licencia: CC BY-SA 4.0
       fuente: https://commons.wikimedia.org/wiki/File:2022_Nissan_Ariya_Advance_2WD_in_White_Pearl,_front_left.jpg
       cambios: recortada
+
+  # Toyota España publica 165,0 cm de alto; esa cifra llega hasta la antena. Sin ella son 160,0 cm.
+  # El 4x2 y el 4x4 miden igual y tienen los mismos 452 l de maletero.
+  - id: toyota-bz4x
+    marca: Toyota
+    modelo: bZ4X
+    prioritario: false
+    alias: [bz4x]
+    solo_electrico: true
+    medidas: { altura_cm: 165, largo_cm: 469, maletero_l: 452 }
+    cola_alta: true
+    variantes_excluidas: []
+    foto:
+      autor: Alexander Migl
+      licencia: CC BY-SA 4.0
+      fuente: https://commons.wikimedia.org/wiki/File:2026_Toyota_bZ4X_IMG_8455.jpg
+      cambios: recortada y con la matrícula difuminada

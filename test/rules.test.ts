@@ -62,6 +62,11 @@ test('del Nissan Ariya entra el 4x2 y no el 4x4, que no llega de maletero', () =
   for (const title of ['5p 87kWh Perf e-4ORCE Evolve+', 'Advance 87 kWh 4x4', 'NISMO 320kW 87 kWh']) assert.equal(ariya(title), 'variante excluida', title);
 });
 
+test('del Toyota bZ4X entran el 4x2 y el 4x4', () => {
+  const bz4x = (title: string) => outcome({ make: 'Toyota', model: 'bZ4X', title: `Toyota bZ4X ${title}` });
+  for (const title of ['200E 4x2 Style Plus', '220E 4x4 Advance', 'BZ4X 230E 4X2 Advance']) assert.equal(bz4x(title), 'toyota-bz4x', title);
+});
+
 test('las medidas de ficha de cada modelo cumplen los mínimos', () => {
   for (const vehicle of vehicles) {
     const { altura, largo, maletero, cola_alta } = computeFit(input(), vehicle, preferences);
