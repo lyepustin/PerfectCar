@@ -71,8 +71,9 @@ test('se pregunta al MCP por cada modelo y provincia, con los filtros del listad
   const asked: string[] = [];
   const mcp: CochesMcp = { searchCars: async (query) => { asked.push(query); return { items: [], totalResults: 0 }; } };
   await searchMcp({ source, vehicles, http: pages({}), preferences, mcp }, new Set());
-  assert.equal(asked.length, 18);
+  assert.equal(asked.length, 20);
   assert.ok(asked.includes(mcpQuery(vehicles.find((vehicle) => vehicle.id === 'mercedes-eqc')!, 'alicante', 2023)));
+  assert.ok(asked.includes(mcpQuery(vehicles.find((vehicle) => vehicle.id === 'toyota-bz4x')!, 'alicante', 2023)));
   assert.ok(asked.every((query) => /eléctrico de segunda mano en (Alicante|Murcia) desde 2023$/.test(query)));
   assert.ok(asked.every((query) => !/35000|precio/i.test(query)));
 });
