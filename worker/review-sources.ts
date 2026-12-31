@@ -155,7 +155,7 @@ export async function reviewSources(db: Db, config: Config, options: ReviewOptio
       record({ ...base, result: 'pendiente', message: source.pendiente ?? 'desactivada en sources.yaml' });
       continue;
     }
-    const results = await adapter.search({ source: { ...source, max_paginas: 1 }, vehicles: config.vehicles, http });
+    const results = await adapter.search({ source: { ...source, max_paginas: 1 }, vehicles: config.vehicles, http, preferences: config.preferences });
     const ads = results.flatMap((r) => r.ads);
     const admitted = ads.filter(isAdmitted(config)).length;
     if (!ads.length) {

@@ -1,0 +1,3 @@
+event: message
+data: {"result":{"_meta":{"ui":{"resourceUri":"ui://search-carousel-coches"},"openai/outputTemplate":"ui://search-carousel-coches","openai/widgetDomain":"llms-apps.gw.coches.net"},"content":[{"type":"text","text":"Found 0 results on coches.net for \"MG S6 EV eléctrico de segunda mano en Alicante desde 2023\":\n\n"}],"structuredContent":{"items":[],"totalResults":0,"query":"MG S6 EV eléctrico de segunda mano en Alicante desde 2023","source":"coches_net","searchUrl":"https://www.coches.net/mg/electrico/segunda-mano/alicante/?MinYear=2023&Fueltype2List=3&utm_source=chatgpt.com&utm_medium=referral&utm_campaign=cnet-llm-app&utm_content=list","brandLabel":"coches.net"}},"jsonrpc":"2.0","id":6}
+

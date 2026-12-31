@@ -1,6 +1,7 @@
-import type { Source, Vehicle } from '../../lib/config.ts';
+import type { Preferences, Source, Vehicle } from '../../lib/config.ts';
 import type { Ad } from '../../lib/types.ts';
 import { BlockedError, describeError, type Http } from '../http.ts';
+import type { CochesMcp } from '../mcp.ts';
 
 export interface QueryResult {
   key: string;
@@ -9,6 +10,8 @@ export interface QueryResult {
   /** Se leyó todo el listado: lo que ya no aparezca ha desaparecido de verdad. */
   complete: boolean;
   error?: string;
+  /** Aviso que el informe enseña aunque el portal se haya leído bien. */
+  note?: string;
   blocked?: boolean;
 }
 
@@ -16,6 +19,8 @@ export interface AdapterContext {
   source: Source;
   vehicles: Vehicle[];
   http: Http;
+  preferences?: Preferences;
+  mcp?: CochesMcp;
 }
 
 export interface Adapter {
