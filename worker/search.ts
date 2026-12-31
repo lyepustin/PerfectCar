@@ -6,6 +6,7 @@ import { adapters } from './adapters/index.ts';
 import type { Adapter, QueryResult } from './adapters/types.ts';
 import { mergeAd } from './extract.ts';
 import { BlockedError, createHttp, describeError, type Http } from './http.ts';
+import type { CochesMcp } from './mcp.ts';
 import { matchAd } from './match.ts';
 import { tidyAd } from './tidy.ts';
 import { insertAds, knownLinks, refreshAll, refreshListing, retireMissing, updateLink, type FoundAd } from './store.ts';
@@ -20,6 +21,7 @@ interface SearchOptions {
   now?: () => Date;
   log?: (message: string) => void;
   adapters?: Record<string, Adapter>;
+  mcp?: CochesMcp;
   /** false: un portal detrás de otro. Tarda más, pero gasta menos memoria. */
   parallel?: boolean;
 }
@@ -38,7 +40,7 @@ function statusOf(queries: QueryResult[]): { status: SourceStatus; message: stri
 }
 
 /** Lee una fuente entera. Nunca lanza: si falla, lo cuenta en su informe. */
-async function readSource(db: Db, source: Source, config: Config, http: Http, available: Record<string, Adapter>): Promise<SourceOutcome> {
+async function readSource(db: Db, source: Source, config: Config, http: Http, available: Record<string, Adapter>, mcp?: CochesMcp): Promise<SourceOutcome> {
   const report = emptyReport(source);
   const outcome: SourceOutcome = { source, report, found: [], completeKeys: [], allKeys: [] };
   const adapter = available[source.adaptador ?? ''];
@@ -49,8 +51,10 @@ async function readSource(db: Db, source: Source, config: Config, http: Http, av
   try {
     if (source.pausa_segundos) http.slowDown(source.url, source.pausa_segundos);
     const known = knownLinks(db, source.id);
-    const queries = await adapter.search({ source, vehicles: config.vehicles, http });
+    const queries = await adapter.search({ source, vehicles: config.vehicles, http, preferences: config.preferences, mcp });
     Object.assign(report, statusOf(queries));
+    const notes = [...new Set(queries.map((query) => query.note).filter((note): note is string => !!note))];
+    if (notes.length) report.message = [report.message, ...notes].filter(Boolean).join('; ');
     report.pages = queries.reduce((sum, q) => sum + q.pages, 0);
 
     // Un listado que siempre traía coches y hoy sale vacío huele a cambio en la web, no a que se vendieran todos.
@@ -173,7 +177,7 @@ export function runSearch(db: Db, config: Config, options: SearchOptions = {}): 
   return running;
 }
 
-async function search(db: Db, config: Config, { http = createHttp(), now = () => new Date(), log = () => {}, adapters: available = adapters, parallel = process.env.SEARCH_PARALLEL !== 'off' }: SearchOptions) {
+async function search(db: Db, config: Config, { http = createHttp(), now = () => new Date(), log = () => {}, adapters: available = adapters, mcp, parallel = process.env.SEARCH_PARALLEL !== 'off' }: SearchOptions) {
   const started = now();
   const date = localTime(started, config.notifications.zona_horaria).date;
   // Lo que entra en la primera búsqueda ya estaba publicado: no son novedades.
@@ -181,7 +185,7 @@ async function search(db: Db, config: Config, { http = createHttp(), now = () =>
   const runId = db.prepare('INSERT INTO runs (local_date, started_at) VALUES (?, ?)').run(date, started.toISOString()).lastInsertRowid;
   try {
     const readOne = async (source: Source) => {
-      const outcome = await readSource(db, source, config, http, available);
+      const outcome = await readSource(db, source, config, http, available, mcp);
       const { status, read, admitted, message } = outcome.report;
       log(`${source.nombre}: ${status}, ${read} leídos, ${admitted} admitidos${message ? ` (${message})` : ''}`);
       return outcome;

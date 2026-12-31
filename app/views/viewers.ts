@@ -79,8 +79,8 @@ export function reportPage({ base, run, running, checks, sellers, gone }: { base
     ${run?.error ? html`<p class="notice">La búsqueda falló: ${run.error}</p>` : ''}
     ${summary ? html`
       <dl class="totals"><div><dt>En la lista</dt><dd>${summary.activeListings}</dd></div><div><dt>Nuevos</dt><dd>${summary.newListings}</dd></div><div><dt>Bajan de precio</dt><dd>${summary.priceDrops}</dd></div><div><dt>Retirados</dt><dd>${summary.gone}</dd></div></dl>
-      <section class="panel"><h2>Portales</h2><ul class="report">${summary.sources.map((source) => html`<li>
-        <span>${source.name}<small>${source.message ?? plural(source.read, 'anuncio leído', 'anuncios leídos')}${source.read ? ` · ${plural(source.admitted, 'entra', 'entran')} en la lista` : ''}</small></span>
+      <section class="panel"><h2>Portales</h2>${summary.sources.some((source) => source.id === 'coches-net') ? html`<p class="note">Coches.net se lee en su listado y también en su búsqueda oficial.</p>` : ''}<ul class="report">${summary.sources.map((source) => html`<li>
+        <span>${source.name}<small>${plural(source.read, 'anuncio leído', 'anuncios leídos')}${source.read ? ` · ${plural(source.admitted, 'entra', 'entran')} en la lista` : ''}${source.message ? ` · ${source.message}` : ''}</small></span>
         <em class="status-${source.status}">${SOURCE_STATUS[source.status]}</em></li>`)}</ul></section>` : ''}
     ${checks.length ? html`<section class="panel"><h2>Revisión de fuentes</h2><ul class="report">${checks.map((check) => html`<li>
       <span>${safeUrl(check.url) && !check.url.includes('{') ? html`<a href="${check.url}" target="_blank" rel="noopener noreferrer">${check.name}</a>` : check.name}<small>${check.message} · ${day(`${check.date}T12:00:00Z`)}</small></span>

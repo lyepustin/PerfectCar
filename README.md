@@ -61,7 +61,7 @@ Comprobado el 29/12/2026 desde un servidor en la nube; puede variar según desde
 
 La app se identifica, respeta `robots.txt`, va despacio y no intenta saltarse los bloqueos. Un portal que falla no afecta a los demás.
 
-Coches.net se lee con 25 segundos entre páginas, porque corta si se le piden seguidas. Solo eso tarda unos 8 minutos.
+Coches.net se lee con 25 segundos entre páginas, porque corta si se le piden seguidas. Solo eso tarda unos 8 minutos. Además se consulta su búsqueda oficial, modelo a modelo, para sumar anuncios que el listado no enseña. Un anuncio que ya salió en el listado no se repite. Si esa búsqueda falla, el listado sigue y el informe lo dice; la lista no queda como incompleta solo por eso. El precio de Coches.net cuenta como precio al contado, igual que en el listado.
 
 ## Publicar en Render
 
