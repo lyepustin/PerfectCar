@@ -73,7 +73,7 @@ async function refreshNew() {
   if (!count && !marked.length) return;
   await sendOpened();
   try {
-    const ids = new Set(await (await api('nuevos')).json());
+    const ids = new Set(await (await api(`nuevos${location.search}`)).json());
     const seen = [...marked].filter((card) => !ids.has(Number(card.dataset.new)));
     // Con el filtro "Nuevos" puesto, esos coches ya no salen.
     if (seen.length && count?.closest('[aria-current]')) { location.reload(); return; }

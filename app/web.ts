@@ -10,7 +10,7 @@ import type { Db } from '../lib/db.ts';
 import { subscriptionSchema, type Push } from '../worker/push.ts';
 import type { SearchRequest } from '../worker/scheduler.ts';
 import { isRunning } from '../worker/search.ts';
-import { countListings, favoriteIds, getListing, lastRun, latestChecks, listListings, markOpened, nearbySellers, newIds, PAGE_SIZE, setFavorite, SORTS, VIEWS, type View } from './data.ts';
+import { countListings, favoriteIds, getListing, lastRun, latestChecks, listListings, markOpened, nearbySellers, newIds, PAGE_SIZE, parseModels, setFavorite, SORTS, VIEWS, type Models, type View } from './data.ts';
 import { carPage, listPage } from './views/cars.ts';
 import { genericPage, layout, type Html, type Tab } from './views/layout.ts';
 import { alarmsPage, preferencesPage, reportPage, vehiclesPage } from './views/viewers.ts';
@@ -71,12 +71,15 @@ export function createWeb({ db, code, push, loadConfig, searchNow, basePath = ''
 
   const family = new Hono();
 
+  const modelsOf = (c: Context): Models => parseModels(c.req.query('modelos') === 'ninguno', c.req.queries('modelo') ?? [], loadConfig().vehicles.map((vehicle) => vehicle.id));
   const list = (c: Context, view: View) => {
-    const counts = countListings(db);
+    const models = view === 'favoritos' ? null : modelsOf(c);
+    const vehicles = loadConfig().vehicles;
+    const counts = countListings(db, models);
     const sort = SORTS.find((name) => name === c.req.query('orden')) ?? 'reciente';
     const pages = Math.max(1, Math.ceil(counts[view] / PAGE_SIZE));
     const number = Math.max(1, Math.min(pages, Number.parseInt(c.req.query('p') ?? '1', 10) || 1));
-    const props = { base, view, sort, page: number, pages, cars: listListings(db, view, number, sort), counts, run: lastRun(db), running: isRunning(db) };
+    const props = { base, view, sort, page: number, pages, cars: listListings(db, view, number, sort, models), counts, run: lastRun(db), running: isRunning(db), models, vehicles };
     return page(c, view === 'favoritos' ? 'Favoritos' : 'Coches', view === 'favoritos' ? 'favoritos' : 'coches', listPage(props));
   };
   // Fuera de "family" porque Hono distingue la barra final y ahí se perdería.
@@ -122,7 +125,7 @@ export function createWeb({ db, code, push, loadConfig, searchNow, basePath = ''
     (setFavorite(db, Number(c.req.param('id')), c.req.method === 'PUT') ? c.body(null, 204) : c.notFound()));
 
   // Un GET no marca nada: lo pide la propia página cuando se ve la ficha o se toca el nombre. Así no cuentan las vistas previas de un enlace.
-  family.get('/api/nuevos', (c) => c.json(newIds(db)));
+  family.get('/api/nuevos', (c) => c.json(newIds(db, modelsOf(c))));
   family.put('/api/abiertos/:id{[0-9]+}', (c) => (markOpened(db, Number(c.req.param('id'))) ? c.body(null, 204) : c.notFound()));
 
   family.post('/api/busqueda', (c) => {

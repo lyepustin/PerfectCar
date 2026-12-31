@@ -1,6 +1,6 @@
 import { html } from 'hono/html';
 import { CRITERIA, type Vehicle } from '../../lib/config.ts';
-import type { Link, Listing, Run, Sort, View } from '../data.ts';
+import type { Link, Listing, Models, Run, Sort, View } from '../data.ts';
 import { clock, day, euros, fullDate, kilometres, plural, safeUrl } from './format.ts';
 import { fitIcon, icon, LABELS } from './icons.ts';
 import { searchBox } from './search-box.ts';
@@ -67,13 +67,37 @@ const SORT_LABELS: { sort: Sort; label: string }[] = [
 ];
 
 /** Dirección de la lista. Lo que es por defecto no se escribe. */
-function listUrl(base: string, view: View, sort: Sort, page = 1): string {
+function listUrl(base: string, view: View, sort: Sort, page = 1, models: Models = null): string {
   const query = new URLSearchParams({
     ...(view === 'todos' || view === 'favoritos' ? {} : { ver: view }),
     ...(sort === 'reciente' ? {} : { orden: sort }),
     ...(page === 1 ? {} : { p: String(page) }),
-  }).toString();
-  return `${base}${view === 'favoritos' ? 'favoritos' : ''}${query ? `?${query}` : ''}`;
+  });
+  if (view !== 'favoritos' && models) {
+    if (!models.length) query.set('modelos', 'ninguno');
+    else for (const id of models) query.append('modelo', id);
+  }
+  const encoded = query.toString();
+  return `${base}${view === 'favoritos' ? 'favoritos' : ''}${encoded ? `?${encoded}` : ''}`;
+}
+
+const modelName = (vehicle: Vehicle) => `${vehicle.marca} ${vehicle.modelo}`;
+
+/** Tras tocar un modelo: desde todos o ninguno queda solo ese; si no, se añade o se quita. */
+function afterTap(models: Models, id: string, known: string[]): Models {
+  if (models === null || !models.length) return [id];
+  const next = new Set(models);
+  if (next.has(id)) next.delete(id); else next.add(id);
+  if (!next.size) return [];
+  if (next.size === known.length) return null;
+  return known.filter((other) => next.has(other));
+}
+
+function modelsSummary(models: Models, vehicles: Vehicle[]): string | null {
+  if (models === null) return null;
+  if (!models.length) return 'Ningún modelo';
+  if (models.length === 1) return modelName(vehicles.find((vehicle) => vehicle.id === models[0])!);
+  return plural(models.length, 'modelo', 'modelos');
 }
 
 const EMPTY: Record<View, string> = {
@@ -89,37 +113,49 @@ const TITLES: Partial<Record<View, string>> = { favoritos: 'Favoritos', retirado
 const banner = (base: string, text: string) => html`<a class="banner" href="${base}informe">${text}</a>`;
 
 /** Plegado al cargar: el resumen dice qué hay elegido sin tener que abrirlo. */
-function filters(base: string, view: View, sort: Sort, counts: Record<View, number>) {
+function filters(base: string, view: View, sort: Sort, counts: Record<View, number>, models: Models, vehicles: Vehicle[]) {
   const chip = CHIPS.find((item) => item.view === view);
   const sortLabel = SORT_LABELS.find((item) => item.sort === sort)!.label;
+  const chosen = modelsSummary(models, vehicles);
+  const summary = [chosen, chip?.label, sortLabel].filter(Boolean).join(' · ');
+  const known = vehicles.map((vehicle) => vehicle.id);
+  const on = (id: string) => models !== null && models.includes(id);
   return html`<details class="filters">
-      <summary><span class="filters-text"><span>${chip ? 'Filtrar y ordenar' : 'Ordenar'}</span> <small>${chip ? `${chip.label} · ${sortLabel}` : sortLabel}</small></span>${icon('abajo')}</summary>
+      <summary><span class="filters-text"><span>${chip ? 'Filtrar y ordenar' : 'Ordenar'}</span> <small>${summary}</small></span>${icon('abajo')}</summary>
       ${chip ? html`<nav class="chips" aria-label="Filtros">${CHIPS.map((item) => html`
-        <a href="${listUrl(base, item.view, sort)}" ${item.view === view ? html`aria-current="true"` : ''}>${item.label} <b data-count="${item.view}">${counts[item.view]}</b></a>`)}</nav>` : ''}
+        <a href="${listUrl(base, item.view, sort, 1, models)}" ${item.view === view ? html`aria-current="true"` : ''}>${item.label} <b data-count="${item.view}">${counts[item.view]}</b></a>`)}</nav>
+      <nav class="chips models" aria-label="Modelos">
+        <a href="${listUrl(base, view, sort)}" ${models === null ? html`aria-current="true"` : ''}>Todos los modelos</a>
+        <a href="${listUrl(base, view, sort, 1, [])}" ${models !== null && !models.length ? html`aria-current="true"` : ''}>Ninguno</a>
+        ${vehicles.map((vehicle) => html`<a href="${listUrl(base, view, sort, 1, afterTap(models, vehicle.id, known))}" ${on(vehicle.id) ? html`aria-current="true"` : ''}>${modelName(vehicle)}</a>`)}
+      </nav>` : ''}
       <nav class="sorts" aria-label="Ordenar"><span>Ordenar por</span><div>${SORT_LABELS.map((item) => html`
-        <a href="${listUrl(base, view, item.sort)}" ${item.sort === sort ? html`aria-current="true"` : ''}>${item.label}</a>`)}</div></nav>
+        <a href="${listUrl(base, view, sort === item.sort ? sort : item.sort, 1, models)}" ${item.sort === sort ? html`aria-current="true"` : ''}>${item.label}</a>`)}</div></nav>
     </details>`;
 }
 
-interface ListProps { base: string; view: View; sort: Sort; page: number; pages: number; cars: Listing[]; counts: Record<View, number>; run: Run | null; running: boolean }
+interface ListProps { base: string; view: View; sort: Sort; page: number; pages: number; cars: Listing[]; counts: Record<View, number>; run: Run | null; running: boolean; models: Models; vehicles: Vehicle[] }
 
-export function listPage({ base, view, sort, page, pages, cars, counts, run, running }: ListProps) {
+export function listPage({ base, view, sort, page, pages, cars, counts, run, running, models, vehicles }: ListProps) {
   const failed = run?.summary?.sources.filter((source) => source.status !== 'ok') ?? [];
   const isMain = !TITLES[view];
+  const empty = models !== null && !models.length ? 'No hay ningún modelo elegido.'
+    : models !== null && !cars.length ? 'No hay coches de los modelos elegidos.'
+    : EMPTY[view];
   return html`
     ${isMain && run?.status === 'error' ? banner(base, 'La última búsqueda falló')
       : isMain && failed.length ? banner(base, `Lista incompleta: ${plural(failed.length, 'portal', 'portales')} sin leer`) : ''}
     <header class="top${isMain ? ' top-search' : ''}">
       <h1>${TITLES[view] ?? 'Coches'}</h1>
       <p>${run?.finishedAt ? `Última búsqueda: ${day(run.finishedAt)} a las ${clock(run.finishedAt)}` : ''}</p>
-      ${isMain ? searchBox(running, listUrl(base, view, sort)) : ''}
+      ${isMain ? searchBox(running, listUrl(base, view, sort, 1, models)) : ''}
     </header>
-    ${isMain || counts[view] > 1 ? filters(base, view, sort, counts) : ''}
-    ${cars.length ? html`<div class="cards">${cars.map((car) => card(base, car))}</div>` : html`<p class="empty">${EMPTY[view]}</p>`}
+    ${isMain || counts[view] > 1 ? filters(base, view, sort, counts, models, vehicles) : ''}
+    ${cars.length ? html`<div class="cards">${cars.map((car) => card(base, car))}</div>` : html`<p class="empty">${empty}</p>`}
     ${pages > 1 ? html`<nav class="pages" aria-label="Páginas">
-      ${page > 1 ? html`<a class="button" rel="prev" href="${listUrl(base, view, sort, page - 1)}">Anterior</a>` : html`<span></span>`}
+      ${page > 1 ? html`<a class="button" rel="prev" href="${listUrl(base, view, sort, page - 1, models)}">Anterior</a>` : html`<span></span>`}
       <span>Página ${page} de ${pages}</span>
-      ${page < pages ? html`<a class="button" rel="next" href="${listUrl(base, view, sort, page + 1)}">Siguiente</a>` : html`<span></span>`}
+      ${page < pages ? html`<a class="button" rel="next" href="${listUrl(base, view, sort, page + 1, models)}">Siguiente</a>` : html`<span></span>`}
     </nav>` : ''}`;
 }
 

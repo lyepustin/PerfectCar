@@ -8,6 +8,8 @@ export type View = (typeof VIEWS)[number];
 export const SORTS = ['reciente', 'precio', 'cercania', 'preferencias'] as const;
 export type Sort = (typeof SORTS)[number];
 export const PAGE_SIZE = 20;
+/** `null`: todos los modelos. Lista vacía: ninguno. Si no, esos ids, en el orden de `vehicles.yaml`. */
+export type Models = string[] | null;
 
 export interface Listing {
   id: number; title: string; /** Primer anuncio del coche en su portal. */ url: string; year: number | null; km: number | null;
@@ -70,15 +72,41 @@ const ORDERS: Record<Sort, string> = {
   preferencias: `(SELECT COUNT(*) FROM json_each(listings.fit) WHERE key IN (${CRITERIA.map((criterion) => `'${criterion}'`).join(', ')}) AND json_extract(value, '$.state') = 'si') DESC,`,
 };
 
-export function listListings(db: Db, view: View, page: number, sort: Sort = 'reciente'): Listing[] {
-  const recent = view === 'retirados' ? 'gone_at DESC, id DESC' : 'published_at DESC, id DESC';
-  const query = db.prepare(`SELECT ${COLUMNS} FROM listings WHERE ${FILTERS[view]} ORDER BY ${ORDERS[sort]} ${recent} LIMIT :limit OFFSET :offset`);
-  return query.all({ limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }).map(toListing);
+/** Trozo SQL y parámetros para limitar a unos modelos. Los ids salen de la configuración, no de la URL. */
+function modelSql(models: Models): { sql: string; params: Record<string, string> } {
+  if (models === null) return { sql: '', params: {} };
+  if (!models.length) return { sql: ' AND 0', params: {} };
+  return {
+    sql: ` AND model_id IN (${models.map((_, i) => `:m${i}`).join(', ')})`,
+    params: Object.fromEntries(models.map((id, i) => [`m${i}`, id])),
+  };
 }
 
-export function countListings(db: Db): Record<View, number> {
+/**
+ * Lee la elección de la URL. Sin parámetros: todos. `modelos=ninguno`: ninguno.
+ * Los ids desconocidos se ignoran; si no queda ninguno válido, se vuelve a todos.
+ * Si están todos los de la configuración, equivale a no filtrar.
+ */
+export function parseModels(none: boolean, asked: string[], known: string[]): Models {
+  if (none) return [];
+  if (!asked.length) return null;
+  const wanted = new Set(asked);
+  const selected = known.filter((id) => wanted.has(id));
+  if (!selected.length || selected.length === known.length) return null;
+  return selected;
+}
+
+export function listListings(db: Db, view: View, page: number, sort: Sort = 'reciente', models: Models = null): Listing[] {
+  const recent = view === 'retirados' ? 'gone_at DESC, id DESC' : 'published_at DESC, id DESC';
+  const filter = modelSql(models);
+  const query = db.prepare(`SELECT ${COLUMNS} FROM listings WHERE ${FILTERS[view]}${filter.sql} ORDER BY ${ORDERS[sort]} ${recent} LIMIT :limit OFFSET :offset`);
+  return query.all({ ...filter.params, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE }).map(toListing);
+}
+
+export function countListings(db: Db, models: Models = null): Record<View, number> {
+  const filter = modelSql(models);
   return Object.fromEntries(VIEWS.map((view) => [
-    view, Number(db.prepare(`SELECT COUNT(*) AS n FROM listings WHERE ${FILTERS[view]}`).get()!.n),
+    view, Number(db.prepare(`SELECT COUNT(*) AS n FROM listings WHERE ${FILTERS[view]}${filter.sql}`).get(filter.params)!.n),
   ])) as Record<View, number>;
 }
 
@@ -99,7 +127,10 @@ export function setFavorite(db: Db, id: number, favorite: boolean): boolean {
   return true;
 }
 
-export const newIds = (db: Db): number[] => db.prepare(`SELECT id FROM listings WHERE ${IS_NEW}`).all().map((row) => Number(row.id));
+export const newIds = (db: Db, models: Models = null): number[] => {
+  const filter = modelSql(models);
+  return db.prepare(`SELECT id FROM listings WHERE ${IS_NEW}${filter.sql}`).all(filter.params).map((row) => Number(row.id));
+};
 
 export function markOpened(db: Db, id: number): boolean {
   if (!db.prepare('SELECT 1 FROM listings WHERE id = ?').get(id)) return false;

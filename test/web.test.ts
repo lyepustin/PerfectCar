@@ -311,6 +311,9 @@ test('los filtros y el orden empiezan plegados, con un resumen de lo elegido', a
       ['', 'Filtrar y ordenar Todos · Más reciente'],
       ['?ver=nuevos&orden=precio', 'Filtrar y ordenar Nuevos · Precio'],
       ['?ver=cerca&orden=preferencias', 'Filtrar y ordenar Cerca · Más preferencias'],
+      ['?modelo=mercedes-eqb', 'Filtrar y ordenar Mercedes-Benz EQB · Todos · Más reciente'],
+      ['?modelo=audi-q4&modelo=tesla-model-y&orden=precio', 'Filtrar y ordenar 2 modelos · Todos · Precio'],
+      ['?modelos=ninguno&ver=nuevos', 'Filtrar y ordenar Ningún modelo · Nuevos · Más reciente'],
     ] as const) {
       const body = await open(path);
       const control = body.match(/<details class="filters">[\s\S]*?<\/details>/)![0];
@@ -322,6 +325,108 @@ test('los filtros y el orden empiezan plegados, con un resumen de lo elegido', a
   }
 });
 
+const eqb = (over: Partial<Ad> = {}) => ad(over);
+const q4 = (over: Partial<Ad> = {}) => ad({ make: 'Audi', model: 'Q4', title: 'Audi Q4 e-tron', ...over });
+const modelY = (over: Partial<Ad> = {}) => ad({ make: 'Tesla', model: 'Model Y', title: 'Tesla Model Y', ...over });
+const bz4x = (over: Partial<Ad> = {}) => ad({ make: 'Toyota', model: 'bZ4X', title: 'Toyota bZ4X', ...over });
+const titlesIn = (body: string) => [...body.matchAll(/<article[\s\S]*?<h2>[\s\S]*?<a\b[^>]*>([^<]+)/g)].map((match) => match[1]);
+const modelNav = (body: string) => body.match(/<nav class="chips models"[\s\S]*?<\/nav>/)![0];
+
+test('el filtro de modelos sale de vehicles.yaml, también un modelo añadido después', async () => {
+  const open = await webWith({ uno: [eqb()] });
+  const body = await open('');
+  const nav = modelNav(body);
+  for (const vehicle of config.vehicles) assert.ok(nav.includes(`${vehicle.marca} ${vehicle.modelo}`), vehicle.id);
+  assert.ok(nav.includes('Toyota bZ4X'));
+  assert.match(nav, /<a href="[^"]*" aria-current="true">Todos los modelos<\/a>/);
+
+  const extra = { ...config.vehicles[0]!, id: 'marca-nueva', marca: 'Marca', modelo: 'Modelo Nuevo', alias: ['modelo nuevo'] };
+  const app = createWeb({
+    db, code, push: createPush({ db, dataDir: tempDir(), fingerprint: 'h' }),
+    loadConfig: () => ({ ...config, vehicles: [...config.vehicles, extra] }), searchNow: () => 'iniciada',
+  });
+  assert.match(await (await app.request(`/f/${code}/`)).text(), /Marca Modelo Nuevo/);
+});
+
+test('se puede dejar todos, ninguno, uno o varios modelos, y la elección sigue al paginar', async () => {
+  const stock = [
+    ...Array.from({ length: 22 }, (_, i) => eqb({ externalId: `e${i}`, km: 10_000 + i * 100 })),
+    q4({ externalId: 'q1', km: 40_000 }),
+    modelY({ externalId: 'y1', km: 50_000 }),
+    bz4x({ externalId: 'b1', km: 60_000 }),
+  ];
+  const open = await webWith({ uno: stock });
+  const base = `/perfectcar/f/${code}/`;
+
+  const all = await open('');
+  assert.equal(all.match(/<article/g)!.length, 20);
+  assert.match(all, /Página 1 de 2/);
+  assert.match(all, /Mercedes-Benz EQB/);
+  assert.match(all, /Audi Q4/);
+
+  const none = await open('?modelos=ninguno');
+  assert.doesNotMatch(none, /<article/);
+  assert.match(none, /No hay ningún modelo elegido/);
+  assert.match(none, /Ningún modelo · Todos · Más reciente/);
+  assert.match(modelNav(none), /aria-current="true">Ninguno/);
+  assert.match(none, /data-count="todos">0/);
+  assert.match(none, /data-count="cumplen">0/);
+  assert.match(none, /data-count="nuevos">0/);
+  assert.match(none, /data-count="cerca">0/);
+
+  const one = await open('?modelo=toyota-bz4x');
+  assert.deepEqual(titlesIn(one), ['Toyota bZ4X']);
+  assert.match(one, /Toyota bZ4X · Todos · Más reciente/);
+  assert.match(one, /data-count="todos">1/);
+  assert.match(modelNav(one), /aria-current="true">Toyota bZ4X/);
+  assert.deepEqual(titlesIn(one), ['Toyota bZ4X']);
+
+  const several = await open('?modelo=audi-q4&modelo=tesla-model-y');
+  assert.equal(several.match(/<article/g)!.length, 2);
+  assert.match(several, /Audi Q4/);
+  assert.match(several, /Tesla Model Y/);
+  assert.deepEqual(titlesIn(several).sort(), ['Audi Q4 e-tron', 'Tesla Model Y']);
+  assert.match(several, /2 modelos · Todos · Más reciente/);
+  assert.match(several, /data-count="todos">2/);
+
+  const page2 = await open('?modelo=mercedes-eqb&p=2');
+  assert.equal(page2.match(/<article/g)!.length, 2);
+  assert.match(page2, /Página 2 de 2/);
+  assert.equal(linkTo(page2, 'Anterior'), `${base}?modelo=mercedes-eqb`);
+  assert.equal(linkTo(page2, 'Cercanía'), `${base}?orden=cercania&modelo=mercedes-eqb`);
+  assert.equal(linkTo(page2, `Cumplen ${page2.match(/data-count="cumplen">(\d+)/)![1]}`), `${base}?ver=cumplen&modelo=mercedes-eqb`);
+  assert.ok(titlesIn(page2).every((title) => title === 'Mercedes-Benz EQB 250'));
+
+  const combined = await open('?ver=cumplen&orden=precio&modelo=mercedes-eqb&modelo=audi-q4');
+  assert.match(combined, /2 modelos · Cumplen · Precio/);
+  assert.ok([...combined.matchAll(/modelo=mercedes-eqb|modelo=audi-q4/g)].length >= 2);
+  assert.equal(linkTo(combined, 'Más reciente'), `${base}?ver=cumplen&modelo=mercedes-eqb&modelo=audi-q4`);
+});
+
+test('los recuentos de Todos, Cumplen, Nuevos y Cerca siguen los modelos elegidos', async () => {
+  const open = await webWith({
+    uno: [
+      eqb({ city: 'Murcia', province: 'Murcia' }),
+      q4({ externalId: 'q', km: 41_000, city: 'Elche', province: 'Alicante' }),
+      bz4x({ externalId: 'b', km: 22_000, city: 'Orihuela', province: 'Alicante' }),
+    ],
+  });
+  const all = await open('');
+  const onlyEqb = await open('?modelo=mercedes-eqb');
+  const two = await open('?modelo=mercedes-eqb&modelo=toyota-bz4x');
+  const count = (body: string, view: string) => Number(body.match(new RegExp(`data-count="${view}">(\\d+)`))![1]);
+  assert.equal(count(all, 'todos'), 3);
+  assert.equal(count(onlyEqb, 'todos'), 1);
+  assert.equal(count(two, 'todos'), 2);
+  assert.ok(count(onlyEqb, 'cumplen') <= 1);
+  assert.equal(count(onlyEqb, 'nuevos'), 1);
+  assert.equal(count(two, 'nuevos'), 2);
+  assert.ok(count(all, 'cerca') >= count(two, 'cerca'));
+  assert.equal(count(onlyEqb, 'cerca') + count(await open('?modelo=audi-q4'), 'cerca') + count(await open('?modelo=toyota-bz4x'), 'cerca'), count(all, 'cerca'));
+  assert.deepEqual(JSON.parse(await open('api/nuevos?modelo=mercedes-eqb')).length, 1);
+  assert.deepEqual(JSON.parse(await open('api/nuevos?modelos=ninguno')), []);
+});
+
 test('en favoritos el botón plegado es solo para ordenar', async () => {
   const own = openDb(':memory:');
   await runSearch(own, config, { http: noHttp, adapters: { uno: fakeAdapter(() => ({ ads: [ad(), ad({ externalId: 'b', km: 60_000 })] })) } });
@@ -330,6 +435,7 @@ test('en favoritos el botón plegado es solo para ordenar', async () => {
   const body = await (await app.request(`/f/${code}/favoritos?orden=precio`)).text();
   assert.match(body, /<summary>[\s\S]*>Ordenar<[\s\S]*>Precio<[\s\S]*<\/summary>/);
   assert.doesNotMatch(body, /class="chips"/);
+  assert.doesNotMatch(body, /aria-label="Modelos"/);
 });
 
 test('al quitar un portal de la configuración, lo guardado se sigue abriendo y los informes nuevos no lo nombran', async () => {
