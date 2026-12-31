@@ -30,6 +30,7 @@ fuentes:
       opel-grandland: opel/grandland
       leapmotor-c10: leapmotor/c10
       nissan-ariya: nissan/ariya
+      toyota-bz4x: toyota/bz4x
 
   - id: coches-net
     nombre: Coches.net
@@ -50,6 +51,7 @@ fuentes:
       opel-grandland: opel/grandland
       leapmotor-c10: leapmotor/c10
       nissan-ariya: nissan/ariya
+      toyota-bz4x: toyota/bz4x
 
   - id: coches-com
     nombre: Coches.com
@@ -68,6 +70,7 @@ fuentes:
       opel-grandland: opel-grandland
       leapmotor-c10: leapmotor-c10
       nissan-ariya: nissan-ariya
+      toyota-bz4x: toyota-bz4x
 
   - id: autocasion
     nombre: Autocasion
@@ -98,6 +101,7 @@ fuentes:
       opel-grandland: opel/grandland
       leapmotor-c10: leapmotor/c10
       nissan-ariya: nissan/ariya
+      toyota-bz4x: toyota/bz4x
 
   - id: autouncle
     nombre: AutoUncle
@@ -145,6 +149,7 @@ fuentes:
       skoda-enyaq: skoda/enyaq
       tesla-model-y: [tesla/model-y/coches-alicante, tesla/model-y/coches-murcia]
       nissan-ariya: nissan/ariya
+      toyota-bz4x: toyota/bz4x
 
   - id: autohero
     nombre: Autohero
