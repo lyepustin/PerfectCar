@@ -5,8 +5,9 @@ import type { Ad, Equipment, Fit, FitItem, RunSummary } from '../lib/types.ts';
 
 export const VIEWS = ['todos', 'cumplen', 'nuevos', 'cerca', 'favoritos', 'retirados'] as const;
 export type View = (typeof VIEWS)[number];
-export const SORTS = ['reciente', 'precio', 'cercania', 'preferencias'] as const;
+export const SORTS = ['sinabrir', 'reciente', 'precio', 'cercania', 'preferencias'] as const;
 export type Sort = (typeof SORTS)[number];
+export const DEFAULT_SORT: Sort = 'sinabrir';
 export const PAGE_SIZE = 20;
 /** `null`: todos los modelos. Lista vacía: ninguno. Si no, esos ids, en el orden de `vehicles.yaml`. */
 export type Models = string[] | null;
@@ -71,6 +72,8 @@ const COLUMNS = `*, EXISTS (SELECT 1 FROM favorites WHERE listing_id = listings.
 
 /** Va delante del orden por fecha, que decide los empates. */
 const ORDERS: Record<Sort, string> = {
+  // Sin abrir: ni la ficha ni el anuncio, el mismo estado que quita la marca "Nuevo".
+  sinabrir: 'EXISTS (SELECT 1 FROM opened WHERE listing_id = listings.id),',
   reciente: '',
   precio: 'price_cash IS NULL, price_cash,',
   // El encaje guarda la distancia como texto, "35 km": CAST se queda con el número.
@@ -102,7 +105,7 @@ export function parseModels(none: boolean, asked: string[], known: string[]): Mo
   return selected;
 }
 
-export function listListings(db: Db, view: View, page: number, sort: Sort = 'reciente', models: Models = null): Listing[] {
+export function listListings(db: Db, view: View, page: number, sort: Sort = DEFAULT_SORT, models: Models = null): Listing[] {
   const recent = view === 'retirados' ? 'gone_at DESC, id DESC' : 'published_at DESC, id DESC';
   const filter = modelSql(models);
   const query = db.prepare(`SELECT ${COLUMNS} FROM listings WHERE ${FILTERS[view]}${filter.sql} ORDER BY ${ORDERS[sort]} ${recent} LIMIT :limit OFFSET :offset`);

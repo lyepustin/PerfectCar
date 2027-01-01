@@ -148,6 +148,29 @@ test('ordena por precio, cercanía y preferencias', async () => {
   assert.deepEqual(lit, [...lit].sort((a, b) => b - a));
 });
 
+test('por defecto, los coches sin abrir van delante, cada grupo del más reciente, y otro orden no los reordena', async () => {
+  const { db, search } = setup('uno');
+  const car = (km: number, day: string, price: number) => ad({
+    externalId: String(km), km, publishedAt: `2026-12-${day}T00:00:00.000Z`, priceCash: price, title: `EQB ${km}`,
+  });
+  await search(0, { uno: [
+    car(10_000, '10', 28_000),
+    car(20_000, '20', 31_000),
+    car(30_000, '05', 25_000),
+    car(40_000, '25', 35_000),
+    car(50_000, '15', 29_000),
+  ] });
+  const idOf = (km: number) => listListings(db, 'todos', 1, 'reciente').find((listing) => listing.km === km)!.id;
+  assert.equal(markOpened(db, idOf(20_000)), true);
+  assert.equal(markOpened(db, idOf(40_000)), true);
+  const by = (sort?: Sort) => (sort ? listListings(db, 'todos', 1, sort) : listListings(db, 'todos', 1)).map((listing) => listing.km);
+  // Sin abrir: 50_000 (día 15), 10_000 (día 10), 30_000 (día 5). Abiertos: 40_000 (día 25), 20_000 (día 20).
+  assert.deepEqual(by(), [50_000, 10_000, 30_000, 40_000, 20_000]);
+  assert.deepEqual(by('sinabrir'), [50_000, 10_000, 30_000, 40_000, 20_000]);
+  assert.deepEqual(by('reciente'), [40_000, 20_000, 50_000, 10_000, 30_000]);
+  assert.deepEqual(by('precio'), [30_000, 10_000, 50_000, 20_000, 40_000]);
+});
+
 test('cada página trae 20 coches y ninguno se repite ni se pierde', async () => {
   const { db, search } = setup('uno');
   await search(0, { uno: Array.from({ length: 45 }, (_, i) => ad({ externalId: String(i), km: 10_000 + i * 1_000 })) });

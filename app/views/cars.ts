@@ -1,6 +1,6 @@
 import { html } from 'hono/html';
 import { CRITERIA, type Vehicle } from '../../lib/config.ts';
-import type { Link, Listing, Models, Run, Sort, View } from '../data.ts';
+import { DEFAULT_SORT, type Link, type Listing, type Models, type Run, type Sort, type View } from '../data.ts';
 import { clock, day, euros, fullDate, kilometres, plural, safeUrl } from './format.ts';
 import { fitIcon, icon, LABELS } from './icons.ts';
 import { searchBox } from './search-box.ts';
@@ -63,14 +63,14 @@ const CHIPS: { view: View; label: string }[] = [
 ];
 
 const SORT_LABELS: { sort: Sort; label: string }[] = [
-  { sort: 'reciente', label: 'Más reciente' }, { sort: 'precio', label: 'Precio' }, { sort: 'cercania', label: 'Cercanía' }, { sort: 'preferencias', label: 'Más preferencias' },
+  { sort: 'sinabrir', label: 'Sin abrir' }, { sort: 'reciente', label: 'Más reciente' }, { sort: 'precio', label: 'Precio' }, { sort: 'cercania', label: 'Cercanía' }, { sort: 'preferencias', label: 'Más preferencias' },
 ];
 
 /** Dirección de la lista. Lo que es por defecto no se escribe. */
 function listUrl(base: string, view: View, sort: Sort, page = 1, models: Models = null): string {
   const query = new URLSearchParams({
     ...(view === 'todos' || view === 'favoritos' ? {} : { ver: view }),
-    ...(sort === 'reciente' ? {} : { orden: sort }),
+    ...(sort === DEFAULT_SORT ? {} : { orden: sort }),
     ...(page === 1 ? {} : { p: String(page) }),
   });
   if (view !== 'favoritos' && models) {

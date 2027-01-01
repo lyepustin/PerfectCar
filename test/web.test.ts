@@ -131,14 +131,45 @@ test('las páginas y los filtros conservan el orden, con y sin prefijo', async (
     assert.equal(linkTo(second, 'Anterior'), `${base}?ver=cumplen&orden=precio`);
     assert.equal(linkTo(second, 'Siguiente'), `${base}?ver=cumplen&orden=precio&p=3`);
     assert.equal(linkTo(second, 'Cercanía'), `${base}?ver=cumplen&orden=cercania`);
-    assert.equal(linkTo(second, 'Más reciente'), `${base}?ver=cumplen`);
+    assert.equal(linkTo(second, 'Más reciente'), `${base}?ver=cumplen&orden=reciente`);
+    assert.equal(linkTo(second, 'Sin abrir'), `${base}?ver=cumplen`);
     assert.equal(linkTo(second, 'Todos 45'), `${base}?orden=precio`);
     const last = await open('?orden=precio&p=99');
     assert.match(last, /Página 3 de 3/);
     assert.equal(linkTo(last, 'Siguiente'), undefined);
     assert.equal(linkTo(await open(''), 'Anterior'), undefined);
+    const recent = await open('?ver=cumplen&orden=reciente&p=2');
+    assert.equal(linkTo(recent, 'Anterior'), `${base}?ver=cumplen&orden=reciente`);
+    assert.equal(linkTo(recent, 'Siguiente'), `${base}?ver=cumplen&orden=reciente&p=3`);
+    assert.equal(linkTo(recent, 'Todos 45'), `${base}?orden=reciente`);
+    assert.equal(linkTo(recent, 'Precio'), `${base}?ver=cumplen&orden=precio`);
+    const byDefault = await open('?p=2');
+    assert.equal(linkTo(byDefault, 'Anterior'), base);
+    assert.equal(linkTo(byDefault, 'Siguiente'), `${base}?p=3`);
+    assert.equal(linkTo(byDefault, 'Todos 45'), base);
+    assert.match(byDefault, /Todos · Sin abrir/);
   }
 });
+
+test('la lista por defecto pone delante los coches sin abrir, y Precio no los reordena', async () => {
+  const own = openDb(':memory:');
+  await runSearch(own, config, { http: noHttp, adapters: { uno: fakeAdapter(() => ({ ads: [
+    ad({ externalId: 'a', km: 10_000, title: 'EQB sin abrir antiguo', publishedAt: '2026-12-10T00:00:00.000Z', priceCash: 28_000 }),
+    ad({ externalId: 'b', km: 20_000, title: 'EQB abierto reciente', publishedAt: '2026-12-28T00:00:00.000Z', priceCash: 22_000 }),
+    ad({ externalId: 'c', km: 30_000, title: 'EQB sin abrir reciente', publishedAt: '2026-12-20T00:00:00.000Z', priceCash: 31_000 }),
+  ] })) } });
+  const app = createWeb({ db: own, code, push: createPush({ db: own, dataDir: tempDir(), fingerprint: 'h' }), loadConfig: () => config, searchNow: () => 'iniciada' });
+  const opened = listId(own, 20_000);
+  assert.equal((await app.request(`/f/${code}/api/abiertos/${opened}`, { method: 'PUT' })).status, 204);
+  const html = async (path: string) => (await app.request(`/f/${code}/${path}`)).text();
+  const titles = (body: string) => [...body.matchAll(/<article[\s\S]*?<h2>[\s\S]*?<a\b[^>]*>([^<]+)/g)].map((match) => match[1]);
+  assert.deepEqual(titles(await html('')), ['Mercedes-Benz EQB sin abrir reciente', 'Mercedes-Benz EQB sin abrir antiguo', 'Mercedes-Benz EQB abierto reciente']);
+  assert.deepEqual(titles(await html('?orden=reciente')), ['Mercedes-Benz EQB abierto reciente', 'Mercedes-Benz EQB sin abrir reciente', 'Mercedes-Benz EQB sin abrir antiguo']);
+  assert.deepEqual(titles(await html('?orden=precio')), ['Mercedes-Benz EQB abierto reciente', 'Mercedes-Benz EQB sin abrir antiguo', 'Mercedes-Benz EQB sin abrir reciente']);
+  assert.match(await html(''), /Todos · Sin abrir/);
+});
+
+const listId = (db: ReturnType<typeof openDb>, km: number) => Number(db.prepare('SELECT id FROM listings WHERE km = ?').get(km)!.id);
 
 test('el título abre el primer anuncio en otra pestaña y la ficha enseña todos', async () => {
   const open = await webWith({ uno: [ad()], dos: [ad({ externalId: 'z', url: 'https://dos.example/z', km: 30_050 })] });
@@ -308,12 +339,13 @@ test('los filtros y el orden empiezan plegados, con un resumen de lo elegido', a
   for (const prefix of ['/perfectcar', '']) {
     const open = await webWith({ uno: [ad(), ad({ externalId: 'b', km: 60_000 })] }, prefix);
     for (const [path, summary] of [
-      ['', 'Filtrar y ordenar Todos · Más reciente'],
+      ['', 'Filtrar y ordenar Todos · Sin abrir'],
+      ['?orden=reciente', 'Filtrar y ordenar Todos · Más reciente'],
       ['?ver=nuevos&orden=precio', 'Filtrar y ordenar Nuevos · Precio'],
       ['?ver=cerca&orden=preferencias', 'Filtrar y ordenar Cerca · Más preferencias'],
-      ['?modelo=mercedes-eqb', 'Filtrar y ordenar Mercedes-Benz EQB · Todos · Más reciente'],
+      ['?modelo=mercedes-eqb', 'Filtrar y ordenar Mercedes-Benz EQB · Todos · Sin abrir'],
       ['?modelo=audi-q4&modelo=tesla-model-y&orden=precio', 'Filtrar y ordenar 2 modelos · Todos · Precio'],
-      ['?modelos=ninguno&ver=nuevos', 'Filtrar y ordenar Ningún modelo · Nuevos · Más reciente'],
+      ['?modelos=ninguno&ver=nuevos', 'Filtrar y ordenar Ningún modelo · Nuevos · Sin abrir'],
     ] as const) {
       const body = await open(path);
       const control = body.match(/<details class="filters">[\s\S]*?<\/details>/)![0];
@@ -367,7 +399,7 @@ test('se puede dejar todos, ninguno, uno o varios modelos, y la elección sigue 
   const none = await open('?modelos=ninguno');
   assert.doesNotMatch(none, /<article/);
   assert.match(none, /No hay ningún modelo elegido/);
-  assert.match(none, /Ningún modelo · Todos · Más reciente/);
+  assert.match(none, /Ningún modelo · Todos · Sin abrir/);
   assert.match(modelNav(none), /aria-current="true">Ninguno/);
   assert.match(none, /data-count="todos">0/);
   assert.match(none, /data-count="cumplen">0/);
@@ -376,7 +408,7 @@ test('se puede dejar todos, ninguno, uno o varios modelos, y la elección sigue 
 
   const one = await open('?modelo=toyota-bz4x');
   assert.deepEqual(titlesIn(one), ['Toyota bZ4X']);
-  assert.match(one, /Toyota bZ4X · Todos · Más reciente/);
+  assert.match(one, /Toyota bZ4X · Todos · Sin abrir/);
   assert.match(one, /data-count="todos">1/);
   assert.match(modelNav(one), /aria-current="true">Toyota bZ4X <b data-count-model="toyota-bz4x">1<\/b>/);
   assert.deepEqual(titlesIn(one), ['Toyota bZ4X']);
@@ -386,7 +418,7 @@ test('se puede dejar todos, ninguno, uno o varios modelos, y la elección sigue 
   assert.match(several, /Audi Q4/);
   assert.match(several, /Tesla Model Y/);
   assert.deepEqual(titlesIn(several).sort(), ['Audi Q4 e-tron', 'Tesla Model Y']);
-  assert.match(several, /2 modelos · Todos · Más reciente/);
+  assert.match(several, /2 modelos · Todos · Sin abrir/);
   assert.match(several, /data-count="todos">2/);
 
   const page2 = await open('?modelo=mercedes-eqb&p=2');
@@ -394,13 +426,15 @@ test('se puede dejar todos, ninguno, uno o varios modelos, y la elección sigue 
   assert.match(page2, /Página 2 de 2/);
   assert.equal(linkTo(page2, 'Anterior'), `${base}?modelo=mercedes-eqb`);
   assert.equal(linkTo(page2, 'Cercanía'), `${base}?orden=cercania&modelo=mercedes-eqb`);
+  assert.equal(linkTo(page2, 'Más reciente'), `${base}?orden=reciente&modelo=mercedes-eqb`);
   assert.equal(linkTo(page2, `Cumplen ${page2.match(/data-count="cumplen">(\d+)/)![1]}`), `${base}?ver=cumplen&modelo=mercedes-eqb`);
   assert.ok(titlesIn(page2).every((title) => title === 'Mercedes-Benz EQB 250'));
 
   const combined = await open('?ver=cumplen&orden=precio&modelo=mercedes-eqb&modelo=audi-q4');
   assert.match(combined, /2 modelos · Cumplen · Precio/);
   assert.ok([...combined.matchAll(/modelo=mercedes-eqb|modelo=audi-q4/g)].length >= 2);
-  assert.equal(linkTo(combined, 'Más reciente'), `${base}?ver=cumplen&modelo=mercedes-eqb&modelo=audi-q4`);
+  assert.equal(linkTo(combined, 'Más reciente'), `${base}?ver=cumplen&orden=reciente&modelo=mercedes-eqb&modelo=audi-q4`);
+  assert.equal(linkTo(combined, 'Sin abrir'), `${base}?ver=cumplen&modelo=mercedes-eqb&modelo=audi-q4`);
 });
 
 test('los recuentos de Todos, Cumplen, Nuevos y Cerca siguen los modelos elegidos', async () => {
