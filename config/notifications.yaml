@@ -3,8 +3,11 @@
 # activa: true o false
 # hora:   "HH:MM", entre comillas
 # dias:   todos, o una lista: [lunes, martes, miercoles, jueves, viernes, sabado, domingo]
-# si_no_hay_novedades: avisar -> dice que hoy no hay coches nuevos
-#                      saltar -> ese día no suena
+# El aviso cuenta los coches que cumplen y que vio por primera vez la última búsqueda terminada,
+# igual que la lista, sin mirar si ya se han abierto.
+# Si no hay ninguno nuevo y quedan coches que cumplen sin abrir, dice cuántos faltan por revisar.
+# Si no hay nada de eso, no suena.
+# si_no_hay_novedades se conserva por compatibilidad: sin coches nuevos ni pendientes, no suena.
 
 zona_horaria: Europe/Madrid
 

@@ -55,7 +55,7 @@ export function alarmsPage({ notifications }: Config, vapidPublicKey: string, ba
   return html`<header class="top"><h1>Avisos</h1><p>Hora de ${notifications.zona_horaria.split('/').at(-1)!.replaceAll('_', ' ')}</p></header>
     ${notifications.alarmas.map((alarm) => html`<section class="panel alarm${alarm.activa ? '' : ' alarm-off'}">
       <p class="alarm-time">${alarm.hora}</p>
-      <div><h2>${alarm.nombre}</h2><p>${days(alarm.dias)}</p><p class="note">${alarm.activa ? (alarm.si_no_hay_novedades === 'avisar' ? 'Si no hay novedades, también avisa' : 'Si no hay novedades, no suena') : 'Desactivada'}</p></div>
+      <div><h2>${alarm.nombre}</h2><p>${days(alarm.dias)}</p><p class="note">${alarm.activa ? 'Cuenta los que cumplen de la última búsqueda. Si no hay nuevos y quedan sin revisar, lo dice. Si no hay nada, no suena.' : 'Desactivada'}</p></div>
     </section>`)}
     <section class="panel" id="push" data-key="${vapidPublicKey}">
       <h2>En este móvil</h2>

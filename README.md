@@ -7,6 +7,7 @@ Buscador diario de SUV eléctricos de segunda mano en Alicante y Murcia, para us
 - **Ficha**: enlaces a todos los anuncios del coche y lo que hay que preguntar al vendedor (batería, asientos, techo, precio al contado).
 - **Fecha**: la de publicación si el portal la da ("Publicado el…"). Si no, el día que apareció aquí ("Visto por primera vez el…").
 - **Nuevo**, en azul: el coche apareció por primera vez en la última búsqueda terminada, sea la diaria o "Buscar ahora", y nadie ha abierto su ficha ni su anuncio. La marca se quita en todos los móviles al abrir la ficha o al tocar el nombre, y no vuelve. Las que queden se quitan solas cuando termina la siguiente búsqueda. El filtro "Nuevos" enseña solo los marcados.
+- **Aviso de la mañana**: cuenta los coches que cumplen y que vio por primera vez esa última búsqueda, aunque ya se hayan abierto. Si no hay ninguno y quedan coches que cumplen sin abrir, dice que hoy no hay nuevos y cuántos faltan por revisar. Si no hay nada de eso, no suena. Al tocarlo se abre la lista.
 - **Buscar ahora**, en la lista y en el informe: empieza una búsqueda sin esperar a la de cada mañana. Tarda varios minutos y no revisa las fuentes. Solo puede haber una a la vez.
 - **Modelos, Preferencias y Avisos**: enseñan los criterios. Solo se cambian en los ficheros de `config/`.
 - **Informe**: qué portales se leyeron, cuáles fallaron y qué fuentes se han añadido. Si falla alguno de los activos, la lista avisa de que ese día está incompleta.
@@ -41,7 +42,7 @@ Edita el fichero en GitHub y guarda en `main`. Al publicarse, los cambios se apl
 | --- | --- |
 | `config/vehicles.yaml` | Modelos que se buscan, nombres, variantes excluidas, medidas de ficha y créditos de la foto |
 | `config/preferences.yaml` | Umbrales, colores, zona, punto de casa y radio, y qué iconos hacen falta para "cumplir" |
-| `config/notifications.yaml` | Alarmas: hora, días y qué hacer si no hay novedades |
+| `config/notifications.yaml` | Alarmas: hora, días y el aviso de la mañana |
 | `config/sources.yaml` | Portales, y si están activos o pendientes |
 | `config/source-candidates.yaml` | Webs que el revisor probará por su cuenta |
 
