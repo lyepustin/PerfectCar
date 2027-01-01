@@ -26,12 +26,18 @@ const text = (value: unknown) => (value === null || value === undefined ? null :
 const number = (value: unknown) => (value === null || value === undefined ? null : Number(value));
 
 /**
- * Nuevo: apareció por primera vez en la última búsqueda terminada, sea la diaria o "Buscar ahora",
- * y no se ha abierto ni su ficha ni su anuncio. Una búsqueda que falló entera no cuenta, y no borra las marcas.
+ * Visto por primera vez en la última búsqueda terminada, sea la diaria o "Buscar ahora".
+ * Una búsqueda que falló entera no cuenta. El aviso de la mañana usa esta misma regla.
  */
-const IS_NEW = `(status = 'activo' AND first_seen_at >= COALESCE((
+export const SEEN_IN_LATEST_SEARCH = `(status = 'activo' AND first_seen_at >= COALESCE((
   SELECT CASE WHEN json_extract(summary, '$.allNew') THEN '' ELSE started_at END
-  FROM runs WHERE status IN ('ok', 'incompleta') ORDER BY id DESC LIMIT 1), '')
+  FROM runs WHERE status IN ('ok', 'incompleta') ORDER BY id DESC LIMIT 1), ''))`;
+
+/**
+ * Nuevo: apareció por primera vez en la última búsqueda terminada
+ * y no se ha abierto ni su ficha ni su anuncio.
+ */
+const IS_NEW = `(${SEEN_IN_LATEST_SEARCH}
   AND NOT EXISTS (SELECT 1 FROM opened WHERE listing_id = listings.id))`;
 
 const UNKNOWN: FitItem = { state: 'por_confirmar', value: 'por confirmar' };

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { markOpened } from '../app/data.ts';
 import type { Alarm, Config } from '../lib/config.ts';
 import { openDb } from '../lib/db.ts';
 import { alarmText } from '../worker/alarms.ts';
@@ -25,15 +26,21 @@ function setup(alarm: Partial<Alarm> = {}) {
     search: (using) => runSearch(db, using, { http: noHttp, now: () => clock, adapters: { uno: fakeAdapter(() => ({ ads: [...stock] })) } }),
   });
   const at = async (iso: string) => { clock = new Date(iso); await scheduler.tick(); await scheduler.idle(); await scheduler.tick(); };
-  return { db, config, sent, stock, at };
+  const searchAgain = async (iso: string) => {
+    clock = new Date(iso);
+    await runSearch(db, config, { http: noHttp, now: () => clock, adapters: { uno: fakeAdapter(() => ({ ads: [...stock] })) } });
+  };
+  return { db, config, sent, stock, at, searchAgain };
 }
 const bodies = (sent: string[]) => sent.map((payload) => JSON.parse(payload).body as string);
 
 test('textos del aviso', () => {
-  assert.equal(alarmText(1, true), 'He encontrado 1 vehículo nuevo que cumple tus condiciones.');
-  assert.equal(alarmText(3, true), 'He encontrado 3 vehículos nuevos que cumplen tus condiciones.');
-  assert.match(alarmText(0, true), /no hay vehículos nuevos/);
-  assert.match(alarmText(0, false), /No he podido|no he podido/);
+  assert.equal(alarmText(1, 0, true), 'He encontrado 1 vehículo nuevo que cumple tus condiciones.');
+  assert.equal(alarmText(3, 4, true), 'He encontrado 3 vehículos nuevos que cumplen tus condiciones.');
+  assert.equal(alarmText(0, 1, true), 'Hoy no hay vehículos nuevos. Queda 1 sin revisar.');
+  assert.equal(alarmText(0, 4, true), 'Hoy no hay vehículos nuevos. Quedan 4 sin revisar.');
+  assert.equal(alarmText(0, 0, true), null);
+  assert.match(alarmText(0, 0, false)!, /no he podido/);
 });
 
 test('busca a las 8:00, avisa a las 8:30 una sola vez y sin el enlace secreto', async () => {
@@ -62,14 +69,46 @@ test('un Model Y y un C10 con las medidas de Coches.com cumplen y cuentan para e
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM listings WHERE meets = 1 AND model_id IN ('tesla-model-y', 'leapmotor-c10')").get()!.n, 2);
 });
 
-test('sin novedades, suena o calla según la config', async () => {
-  for (const [choice, expected] of [['saltar', 0], ['avisar', 1]] as const) {
-    const { sent, at } = setup({ si_no_hay_novedades: choice });
-    await at('2026-12-28T12:00:00Z');
-    await at('2026-12-29T07:00:00Z');
-    await at('2026-12-29T07:30:00Z');
-    assert.equal(sent.length, expected, choice);
-  }
+test('coches nuevos de la búsqueda de esta mañana, aunque ya se hayan abierto', async () => {
+  const { db, sent, stock, at } = setup();
+  await at('2026-12-28T12:00:00Z');
+  stock.push(ad({ externalId: 'hoy', km: 12_000 }));
+  await at('2026-12-29T07:00:00Z');
+  const id = Number(db.prepare("SELECT id FROM listings WHERE km = 12000").get()!.id);
+  assert.equal(markOpened(db, id), true);
+  await at('2026-12-29T07:30:00Z');
+  assert.deepEqual(bodies(sent), ['He encontrado 1 vehículo nuevo que cumple tus condiciones.']);
+  assert.equal(JSON.parse(sent[0]!).path, '');
+});
+
+test('un coche visto ayer por la tarde no cuenta como nuevo esta mañana', async () => {
+  const { db, sent, stock, at, searchAgain } = setup();
+  await at('2026-12-28T12:00:00Z');
+  await at('2026-12-28T13:00:00Z');
+  stock.push(ad({ externalId: 'tarde', km: 14_000 }));
+  await searchAgain('2026-12-28T16:00:00Z');
+  await at('2026-12-29T07:00:00Z');
+  await at('2026-12-29T07:30:00Z');
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM listings WHERE km = 14000 AND meets = 1").get()!.n, 1);
+  assert.deepEqual(bodies(sent), ['Hoy no hay vehículos nuevos. Quedan 2 sin revisar.']);
+});
+
+test('sin coches nuevos, avisa de los que cumplen y siguen sin abrir', async () => {
+  const { sent, at } = setup();
+  await at('2026-12-28T12:00:00Z');
+  await at('2026-12-29T07:00:00Z');
+  await at('2026-12-29T07:30:00Z');
+  assert.deepEqual(bodies(sent), ['Hoy no hay vehículos nuevos. Queda 1 sin revisar.']);
+});
+
+test('sin coches nuevos ni pendientes, no suena', async () => {
+  const { db, sent, at } = setup();
+  await at('2026-12-28T12:00:00Z');
+  await at('2026-12-29T07:00:00Z');
+  const id = Number(db.prepare('SELECT id FROM listings').get()!.id);
+  assert.equal(markOpened(db, id), true);
+  await at('2026-12-29T07:30:00Z');
+  assert.deepEqual(sent, []);
 });
 
 test('la alarma apagada o de otro día no suena, y una perdida hace horas tampoco', async () => {
